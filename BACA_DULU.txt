@@ -1,0 +1,20 @@
+LARI NUSANTARA - PROYEK GODOT 4 (4.3 atau lebih baru)
+
+MEMBUKA DI HP ANDROID
+1. Pasang "Godot Editor 4" dari Play Store.
+2. Buka Godot, pilih Import, lalu pilih file ZIP ini (atau file project.godot jika sudah diekstrak).
+3. Tunggu proses impor sampai selesai. Yang pertama bisa beberapa menit.
+4. Tekan tombol Play di kanan atas.
+
+KONTROL
+Geser kiri/kanan: pindah jalur. Atas: lompat. Bawah: meluncur.
+Tombol kanan bawah: berubah jadi Gatotkaca (penuh tiap 300 m).
+Keyboard: tombol panah dan spasi.
+
+ANGKA YANG MUDAH DIUBAH (skrip/main.gd, bagian atas)
+TUJUAN = jarak finish, PENUH = jarak pengisian Gatotkaca
+
+MENGGANTI MODEL
+Model ada di folder model/ (GLB). Kereta, peron, dan rintangan bisa diganti
+dengan file lain bernama sama. Tokoh (pelari, gatotkaca, petugas) harus punya
+sendi: badan, kakiL/R, lututL/R, tanganL/R, sikuL/R.

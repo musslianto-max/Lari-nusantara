@@ -1,0 +1,63 @@
+name: Bangun APK stasiun
+
+on:
+  push:
+    branches: [godot-stasiun]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  VERSI: 4.7.2
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Pasang Godot dan templat ekspor
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/$VERSI-stable
+          curl -fsSL -o g.zip $U/Godot_v$VERSI-stable_linux.x86_64.zip
+          curl -fsSL -o t.tpz $U/Godot_v$VERSI-stable_export_templates.tpz
+          mkdir -p "$RUNNER_TEMP/godot" "$HOME/.local/share/godot/export_templates/$VERSI.stable"
+          unzip -q g.zip -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v$VERSI-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          unzip -qj t.tpz 'templates/android_*.apk' templates/version.txt -d "$HOME/.local/share/godot/export_templates/$VERSI.stable"
+          rm g.zip t.tpz
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+      - name: Siapkan Android SDK dan kunci uji
+        run: |
+          ls "$ANDROID_HOME/build-tools"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/uji.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.7.tres" <<X
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$RUNNER_TEMP/uji.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          X
+          sed -i 's/^ *//' "$HOME/.config/godot/editor_settings-4.7.tres"
+      - name: Impor aset
+        run: godot --headless --path . --import
+      - name: Ekspor APK
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-debug Android build/LariNusantara.apk
+          test -s build/LariNusantara.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose build/LariNusantara.apk
+          ls -la build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LariNusantara-APK
+          path: build/LariNusantara.apk
