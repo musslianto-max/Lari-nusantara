@@ -168,54 +168,96 @@ func make_building(parent: Node3D, side: float) -> void:
 		block.rotation.y = randf_range(-0.5, 0.5)
 
 func make_tree(parent: Node3D, side: float) -> void:
-	var trunk := material(Color(0.28, 0.18, 0.12))
-	var leaves := material([Color(0.08, 0.22, 0.11), Color(0.13, 0.29, 0.14), Color(0.20, 0.31, 0.12)][randi_range(0, 2)])
-	var x := side * 3.7
+	var trunk := material(Color(0.20, 0.14, 0.09))
+	var bark := material(Color(0.12, 0.10, 0.07))
+	var leaves := material([Color(0.055, 0.16, 0.075), Color(0.09, 0.21, 0.09), Color(0.15, 0.25, 0.10)][randi_range(0, 2)])
+	var x := side * randf_range(3.4, 4.2)
 	var z := randf_range(-5.0, 4.0)
 	var stem := CylinderMesh.new()
-	stem.top_radius = 0.16
-	stem.bottom_radius = 0.23
-	stem.height = 2.3
-	mesh_node(parent, stem, Vector3(x, 1.15, z), trunk)
-	var crown := SphereMesh.new()
-	crown.radius = 1.15
-	crown.height = 2.0
-	mesh_node(parent, crown, Vector3(x, 3.0, z), leaves)
+	stem.top_radius = 0.13
+	stem.bottom_radius = 0.28
+	stem.height = 3.1
+	mesh_node(parent, stem, Vector3(x, 1.55, z), trunk)
+	for branch_side in [-1.0, 1.0]:
+		var branch := CylinderMesh.new()
+		branch.top_radius = 0.07
+		branch.bottom_radius = 0.12
+		branch.height = 1.25
+		var limb := mesh_node(parent, branch, Vector3(x + branch_side * 0.48, 2.65, z), bark)
+		limb.rotation.z = branch_side * -0.65
+	for crown_index in range(3):
+		var crown := SphereMesh.new()
+		crown.radius = randf_range(0.65, 0.95)
+		crown.height = randf_range(1.1, 1.7)
+		mesh_node(parent, crown, Vector3(x + randf_range(-0.55, 0.55), 3.55 + randf_range(-0.25, 0.45), z + randf_range(-0.45, 0.45)), leaves)
 
 func make_player() -> void:
 	player = Node3D.new()
 	player.position = Vector3(0, 0, PLAYER_Z)
 	add_child(player)
-	var skin := material(Color(0.58, 0.37, 0.24))
-	var shirt := material(Color(0.32, 0.25, 0.16))
-	var pants := material(Color(0.12, 0.13, 0.12))
-	var shoes := material(Color(0.34, 0.29, 0.21))
-	var hair := material(Color(0.055, 0.045, 0.035))
+
+	var skin := material(Color(0.55, 0.34, 0.23))
+	var shirt := material(Color(0.30, 0.25, 0.18))
+	var shirt_dark := material(Color(0.18, 0.16, 0.12))
+	var pants := material(Color(0.105, 0.11, 0.10))
+	var leather := material(Color(0.20, 0.15, 0.10))
+	var boot_mat := material(Color(0.12, 0.105, 0.08))
+	var hair := material(Color(0.045, 0.032, 0.022))
+	var pack_mat := material(Color(0.25, 0.19, 0.12))
+	var metal := material(Color(0.42, 0.35, 0.22), 0.35, 0.45)
+
 	torso = Node3D.new()
 	player.add_child(torso)
-	capsule(torso, 0.34, 0.95, Vector3(0, 1.22, 0), shirt)
-	sphere(torso, 0.27, Vector3(0, 1.98, 0), skin)
-	sphere(torso, 0.28, Vector3(0, 2.15, -0.035), hair)
-	box(torso, Vector3(0.36, 0.08, 0.36), Vector3(0, 1.94, -0.02), hair)
-	left_leg = make_limb(player, Vector3(-0.19, 0.72, 0), pants, shoes, true)
-	right_leg = make_limb(player, Vector3(0.19, 0.72, 0), pants, shoes, true)
-	left_arm = make_arm(player, Vector3(-0.43, 1.48, 0), skin, shirt)
-	right_arm = make_arm(player, Vector3(0.43, 1.48, 0), skin, shirt)
+
+	# Layered outdoor clothing rather than a single capsule silhouette.
+	capsule(torso, 0.34, 0.90, Vector3(0, 1.30, 0), shirt)
+	box(torso, Vector3(0.56, 0.20, 0.38), Vector3(0, 0.98, 0), shirt_dark)
+	box(torso, Vector3(0.13, 0.62, 0.035), Vector3(0, 1.34, 0.345), shirt_dark)
+	for side in [-1.0, 1.0]:
+		var strap := box(torso, Vector3(0.075, 0.58, 0.07), Vector3(side * 0.22, 1.39, 0.24), leather)
+		strap.rotation.z = side * -0.12
+		box(torso, Vector3(0.13, 0.12, 0.06), Vector3(side * 0.22, 1.22, 0.285), metal)
+	# Expedition backpack, visible behind the shoulders.
+	box(torso, Vector3(0.48, 0.58, 0.24), Vector3(0, 1.34, -0.31), pack_mat)
+	box(torso, Vector3(0.36, 0.18, 0.27), Vector3(0, 1.05, -0.31), leather)
+	box(torso, Vector3(0.20, 0.10, 0.08), Vector3(0, 1.60, -0.44), metal)
+
+	# Head, hairline, ears and facial features.
+	sphere(torso, 0.255, Vector3(0, 2.02, 0.02), skin)
+	var hair_cap := sphere(torso, 0.265, Vector3(0, 2.14, -0.025), hair)
+	hair_cap.scale = Vector3(1.0, 0.62, 1.0)
+	box(torso, Vector3(0.39, 0.09, 0.25), Vector3(0, 2.07, 0.015), hair)
+	for side in [-1.0, 1.0]:
+		sphere(torso, 0.055, Vector3(side * 0.255, 2.01, 0.02), skin)
+		sphere(torso, 0.025, Vector3(side * 0.095, 2.045, 0.238), material(Color(0.10, 0.075, 0.055)))
+		box(torso, Vector3(0.075, 0.018, 0.025), Vector3(side * 0.095, 2.09, 0.238), hair)
+	sphere(torso, 0.035, Vector3(0, 1.99, 0.265), skin)
+
+	left_leg = make_limb(player, Vector3(-0.19, 0.78, 0), pants, boot_mat, true)
+	right_leg = make_limb(player, Vector3(0.19, 0.78, 0), pants, boot_mat, true)
+	left_arm = make_arm(player, Vector3(-0.40, 1.58, 0), skin, shirt)
+	right_arm = make_arm(player, Vector3(0.40, 1.58, 0), skin, shirt)
 
 func make_limb(parent: Node3D, pos: Vector3, pants: Material, shoes: Material, leg: bool) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.position = pos
 	parent.add_child(pivot)
-	capsule(pivot, 0.13, 0.72, Vector3(0, -0.23, 0), pants)
-	box(pivot, Vector3(0.27, 0.13, 0.43), Vector3(0, -0.58, -0.1), shoes)
+	# Trouser leg, knee seam, ankle and rugged trail boot.
+	capsule(pivot, 0.145, 0.66, Vector3(0, -0.20, 0), pants)
+	sphere(pivot, 0.14, Vector3(0, -0.49, 0), pants)
+	box(pivot, Vector3(0.28, 0.12, 0.43), Vector3(0, -0.61, 0.025), shoes)
+	box(pivot, Vector3(0.29, 0.045, 0.44), Vector3(0, -0.68, 0.025), material(Color(0.075, 0.065, 0.05)))
+	box(pivot, Vector3(0.12, 0.035, 0.025), Vector3(0, -0.54, 0.245), material(Color(0.42, 0.34, 0.22)))
 	return pivot
 
 func make_arm(parent: Node3D, pos: Vector3, skin: Material, shirt: Material) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.position = pos
 	parent.add_child(pivot)
-	capsule(pivot, 0.105, 0.65, Vector3(0, -0.28, 0), shirt)
-	sphere(pivot, 0.11, Vector3(0, -0.62, 0), skin)
+	capsule(pivot, 0.125, 0.48, Vector3(0, -0.18, 0), shirt)
+	sphere(pivot, 0.105, Vector3(0, -0.43, 0), shirt)
+	capsule(pivot, 0.085, 0.34, Vector3(0, -0.57, 0), skin)
+	sphere(pivot, 0.09, Vector3(0, -0.77, 0.015), skin)
 	return pivot
 
 func make_ui() -> void:
