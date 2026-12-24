@@ -385,6 +385,9 @@ jobs:
           version/name="1.0"
           EOF
 
+      - name: Use updated 3D gameplay script
+        run: cp scripts/game_3d.gd scripts/game.gd
+
       - name: Configure Android signing
         run: |
           mkdir -p "$HOME/.android" "$HOME/.config/godot"
