@@ -210,6 +210,17 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --quit
 
+      - name: Check Android export configuration
+        run: |
+          echo "=== Godot templates ==="
+          find "$HOME/.local/share/godot/export_templates" -maxdepth 3 -type f
+          echo "=== Android SDK ==="
+          ls "$ANDROID_HOME/platforms"
+          echo "=== Build tools ==="
+          ls "$ANDROID_HOME/build-tools"
+          echo "=== Debug keystore ==="
+          ls -l "$HOME/.android/debug.keystore"
+
       - name: Export Android APK
         run: |
           godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk
