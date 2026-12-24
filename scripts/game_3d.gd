@@ -1,6 +1,6 @@
 extends Node3D
 
-# Lari Nusantara — stylized low-poly 3D runner
+# Lari Nusantara — realistic temple-run inspired 3D runner
 const LANES := [-2.35, 0.0, 2.35]
 const PLAYER_Z := 5.0
 const ROAD_WIDTH := 9.0
@@ -83,14 +83,18 @@ func make_environment() -> void:
 	sky.sky_material = sky_mat
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.7
+	env.ambient_light_energy = 0.85
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.62, 0.67, 0.59)
+	env.fog_density = 0.008
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env_node.environment = env
 	add_child(env_node)
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -28, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.35
+	sun.directional_shadow_max_distance = 90.0
 	sun.shadow_enabled = true
 	add_child(sun)
 
@@ -104,10 +108,10 @@ func make_environment() -> void:
 func make_road() -> void:
 	world_root = Node3D.new()
 	add_child(world_root)
-	var asphalt := material(Color(0.105, 0.12, 0.14))
-	var sidewalk := material(Color(0.42, 0.44, 0.42))
-	var line_mat := material(Color(0.95, 0.82, 0.43), 0.55)
-	var grass := material(Color(0.18, 0.34, 0.22))
+	var asphalt := material(Color(0.24, 0.23, 0.19))
+	var sidewalk := material(Color(0.38, 0.36, 0.29))
+	var line_mat := material(Color(0.58, 0.49, 0.31), 0.8)
+	var grass := material(Color(0.12, 0.22, 0.13))
 	box(world_root, Vector3(ROAD_WIDTH, 0.25, 260), Vector3(0, -0.2, -105), asphalt)
 	box(world_root, Vector3(2.0, 0.18, 260), Vector3(-5.5, -0.22, -105), sidewalk)
 	box(world_root, Vector3(2.0, 0.18, 260), Vector3(5.5, -0.22, -105), sidewalk)
@@ -126,9 +130,9 @@ func make_road() -> void:
 			scenery.append(segment)
 
 func make_building(parent: Node3D, side: float) -> void:
-	var palette := [Color(0.68, 0.48, 0.34), Color(0.48, 0.57, 0.62), Color(0.72, 0.68, 0.55), Color(0.36, 0.48, 0.48)]
+	var palette := [Color(0.34, 0.31, 0.24), Color(0.43, 0.39, 0.29), Color(0.52, 0.47, 0.35), Color(0.29, 0.32, 0.27)]
 	var wall := material(palette[randi_range(0, palette.size() - 1)])
-	var trim := material(Color(0.16, 0.2, 0.22))
+	var trim := material(Color(0.19, 0.18, 0.14))
 	var w := randf_range(3.2, 5.2)
 	var h := randf_range(5.0, 12.0)
 	var d := randf_range(5.0, 8.0)
@@ -142,7 +146,7 @@ func make_building(parent: Node3D, side: float) -> void:
 
 func make_tree(parent: Node3D, side: float) -> void:
 	var trunk := material(Color(0.28, 0.18, 0.12))
-	var leaves := material([Color(0.16, 0.34, 0.2), Color(0.22, 0.42, 0.24), Color(0.31, 0.43, 0.2)][randi_range(0, 2)])
+	var leaves := material([Color(0.08, 0.22, 0.11), Color(0.13, 0.29, 0.14), Color(0.20, 0.31, 0.12)][randi_range(0, 2)])
 	var x := side * 3.7
 	var z := randf_range(-5.0, 4.0)
 	var stem := CylinderMesh.new()
@@ -159,11 +163,11 @@ func make_player() -> void:
 	player = Node3D.new()
 	player.position = Vector3(0, 0, PLAYER_Z)
 	add_child(player)
-	var skin := material(Color(0.72, 0.48, 0.32))
-	var shirt := material(Color(0.05, 0.42, 0.72))
-	var pants := material(Color(0.12, 0.16, 0.22))
-	var shoes := material(Color(0.92, 0.91, 0.82))
-	var hair := material(Color(0.12, 0.085, 0.06))
+	var skin := material(Color(0.58, 0.37, 0.24))
+	var shirt := material(Color(0.32, 0.25, 0.16))
+	var pants := material(Color(0.12, 0.13, 0.12))
+	var shoes := material(Color(0.34, 0.29, 0.21))
+	var hair := material(Color(0.055, 0.045, 0.035))
 	torso = Node3D.new()
 	player.add_child(torso)
 	capsule(torso, 0.34, 0.95, Vector3(0, 1.22, 0), shirt)
@@ -282,13 +286,16 @@ func _process(delta: float) -> void:
 		player.position.y = 0.0
 	if slide_time > 0.0:
 		slide_time = max(0.0, slide_time - delta)
-		torso.scale.y = 0.55
+		torso.scale.y = 0.72
+		torso.position.y = 0.82
 	else:
 		torso.scale.y = 1.0
+		torso.position.y = 0.0
 	var run_phase := distance * 0.55
-	if jump_time <= 0.0 and slide_time <= 0.0:
-		left_leg.rotation.x = sin(run_phase) * 0.62
-		right_leg.rotation.x = -sin(run_phase) * 0.62
+	# Keep the stride animated during a slide; only shorten the body posture.
+	if jump_time <= 0.0:
+		left_leg.rotation.x = sin(run_phase) * (0.38 if slide_time > 0.0 else 0.62)
+		right_leg.rotation.x = -sin(run_phase) * (0.38 if slide_time > 0.0 else 0.62)
 		left_arm.rotation.x = -sin(run_phase) * 0.48
 		right_arm.rotation.x = sin(run_phase) * 0.48
 	else:
