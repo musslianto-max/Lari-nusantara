@@ -206,7 +206,7 @@ jobs:
 
       - name: Export Android APK
         run: |
-          godot --headless --path . --export-debug "Android" build/Lari_Nusantara.apk
+          godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
