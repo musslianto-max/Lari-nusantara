@@ -10,12 +10,39 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-22.04
-    container:
-      image: barichello/godot-ci:4.3.0
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Install Godot 4.3
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+          unzip Godot_v4.3-stable_linux.x86_64.zip
+          chmod +x Godot_v4.3-stable_linux.x86_64
+          sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+
+      - name: Install Godot export templates
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          cp -r /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
       - name: Create game project
         run: |
@@ -52,7 +79,7 @@ jobs:
           var player
           var speed = 9.0
           var lane = 1
-          var score = 0
+          var score = 0.0
           var label
 
           func _ready():
@@ -94,7 +121,7 @@ jobs:
                   add_child(obstacle)
 
               label = Label.new()
-              label.text = "LARI NUSANTARA  |  0 m"
+              label.text = "LARI NUSANTARA | 0 m"
               label.position = Vector2(25, 45)
               label.add_theme_font_size_override("font_size", 30)
               var ui = CanvasLayer.new()
@@ -108,7 +135,7 @@ jobs:
                   (lane - 1) * 2.5,
                   delta * 10
               )
-              label.text = "LARI NUSANTARA  |  %d m" % int(score)
+              label.text = "LARI NUSANTARA | %d m" % int(score)
 
           func _unhandled_input(event):
               if event is InputEventScreenTouch and event.pressed:
@@ -146,6 +173,30 @@ jobs:
           version/code=1
           version/name="1.0"
           screen/orientation=1
+          EOF
+
+      - name: Configure Android signing
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
 
       - name: Import project
