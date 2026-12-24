@@ -28,10 +28,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: >-
+          packages: |
             platform-tools
             platforms;android-34
             build-tools;34.0.0
+            cmdline-tools;latest
+            cmake;3.10.2.4988404
+            ndk;23.2.8568313
 
       - name: Install Godot 4.3
         shell: bash
@@ -43,15 +46,15 @@ jobs:
 
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
           mkdir -p /tmp/godot-templates
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
-
           unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
+
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           cp -r /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
           godot --version
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
 
-      - name: Create game project
+      - name: Create project files
         shell: bash
         run: |
           mkdir -p scenes scripts build
@@ -148,7 +151,6 @@ jobs:
               var world := WorldEnvironment.new()
               var env := Environment.new()
               env.background_mode = Environment.BG_SKY
-
               var sky := Sky.new()
               sky.sky_material = ProceduralSkyMaterial.new()
               env.sky = sky
@@ -214,7 +216,6 @@ jobs:
               hud.position = Vector2(22, 24)
               hud.add_theme_font_size_override("font_size", 25)
               hud.add_theme_color_override("font_color", Color.WHITE)
-              hud.add_theme_color_override("font_shadow_color", Color.BLACK)
               layer.add_child(hud)
 
               message = Label.new()
@@ -225,7 +226,6 @@ jobs:
               message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
               message.add_theme_font_size_override("font_size", 38)
               message.add_theme_color_override("font_color", Color.WHITE)
-              message.add_theme_color_override("font_shadow_color", Color.BLACK)
               layer.add_child(message)
 
               pause_btn = Button.new()
@@ -243,7 +243,6 @@ jobs:
               restart_btn.visible = false
               restart_btn.pressed.connect(func(): get_tree().reload_current_scene())
               layer.add_child(restart_btn)
-
               refresh_hud()
 
           func spawn(kind: String, lane_index: int, z: float) -> void:
@@ -342,7 +341,6 @@ jobs:
                   var n: Node3D = item["node"]
                   if not is_instance_valid(n):
                       continue
-
                   n.position.z += speed * delta
 
                   if item["kind"] == "coin":
@@ -360,9 +358,7 @@ jobs:
                   var item: Dictionary = objects[i]
                   var n: Node3D = item["node"]
 
-                  if not is_instance_valid(n):
-                      continue
-                  if item["kind"] == "taken":
+                  if not is_instance_valid(n) or item["kind"] == "taken":
                       continue
                   if absf(n.position.z - PLAYER_Z) > 1.1:
                       continue
@@ -374,21 +370,17 @@ jobs:
                           coins += 1
                           n.queue_free()
                           objects[i]["kind"] = "taken"
-
                       "power":
                           shield_timer = 6
                           magnet_timer = 8
                           n.queue_free()
                           objects[i]["kind"] = "taken"
-
                       "barrier":
                           if jump_timer <= 0:
                               hit_obstacle(n)
-
                       "overhead":
                           if slide_timer <= 0:
                               hit_obstacle(n)
-
                       "angkot", "motor":
                           hit_obstacle(n)
 
@@ -434,7 +426,6 @@ jobs:
                       var swipe: Vector2 = event.position - touch_start
                       if swipe.length() < 35:
                           return
-
                       if absf(swipe.x) > absf(swipe.y):
                           lane = clampi(lane + (1 if swipe.x > 0 else -1), 0, 2)
                       elif swipe.y < 0 and jump_timer <= 0 and slide_timer <= 0:
@@ -494,11 +485,10 @@ jobs:
           screen/orientation=1
           EOF
 
-      - name: Configure Android environment
+      - name: Configure Android signing
         shell: bash
         run: |
           mkdir -p "$HOME/.android"
-          mkdir -p "$HOME/.config/godot"
 
           keytool -genkeypair -v \
             -keystore "$HOME/.android/debug.keystore" \
@@ -509,6 +499,11 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Configure Godot Android paths
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.config/godot"
 
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -521,15 +516,26 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import Godot project
+      - name: Import project
+        shell: bash
         run: |
           godot --headless --editor --path . --quit
 
-      - name: Export APK
+      - name: Validate Android export preset
         shell: bash
         run: |
+          godot --headless --editor --path . --quit --verbose 2>&1 | tee godot-import.log
+          grep -n -i -E "android|error|warning|export" godot-import.log || true
+
+      - name: Export APK
+        shell: bash
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/../.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
+        run: |
           mkdir -p build
-          godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk
+          godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk 2>&1 | tee export.log
           test -s build/Lari_Nusantara.apk
 
       - name: Upload APK
