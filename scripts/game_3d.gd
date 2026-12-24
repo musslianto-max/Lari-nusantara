@@ -67,7 +67,6 @@ func _ready() -> void:
 	randomize()
 	make_environment()
 	make_road()
-	make_city()
 	make_player()
 	make_ui()
 
