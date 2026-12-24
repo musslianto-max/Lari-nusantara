@@ -3,18 +3,23 @@ name: Build Lari Nusantara APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-22.04
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,24 +28,34 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+          packages: >-
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
 
-      - name: Install Godot 4.3 and export templates
+      - name: Install Godot 4.3
+        shell: bash
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
           chmod +x Godot_v4.3-stable_linux.x86_64
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
+
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-          mkdir -p /tmp/godot-templates "$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+
           unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
           cp -r /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+          godot --version
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
 
-      - name: Create Lari Nusantara game
+      - name: Create game project
         shell: bash
         run: |
           mkdir -p scenes scripts build
+
           cat > project.godot <<'EOF'
           config_version=5
 
@@ -63,7 +78,9 @@ jobs:
 
           cat > scenes/Main.tscn <<'EOF'
           [gd_scene load_steps=2 format=3]
+
           [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+
           [node name="Main" type="Node3D"]
           script = ExtResource("1")
           EOF
@@ -118,11 +135,12 @@ jobs:
               make_city()
               make_player()
               make_ui()
+
               for i in range(12):
                   var z := -18.0 - i * 13.0
                   if i % 3 == 0:
                       for j in range(5):
-                          spawn("coin", i % 3, z - j * 2.0)
+                          spawn("coin", 1, z - j * 2.0)
                   else:
                       spawn(["barrier", "overhead", "angkot"][i % 3], i % 3, z)
 
@@ -130,6 +148,7 @@ jobs:
               var world := WorldEnvironment.new()
               var env := Environment.new()
               env.background_mode = Environment.BG_SKY
+
               var sky := Sky.new()
               sky.sky_material = ProceduralSkyMaterial.new()
               env.sky = sky
@@ -154,21 +173,28 @@ jobs:
               box(self, Vector3(9, 0.25, 230), Vector3(0, -0.18, -88), Color(0.16, 0.18, 0.2))
               box(self, Vector3(0.12, 0.03, 230), Vector3(-1.25, -0.035, -88), Color(1, 0.82, 0.45))
               box(self, Vector3(0.12, 0.03, 230), Vector3(1.25, -0.035, -88), Color(1, 0.82, 0.45))
+
               for i in range(34):
                   var z := -float(i) * 7.0
                   box(self, Vector3(0.08, 0.025, 3), Vector3(-1.25, -0.02, z), Color(0.95, 0.92, 0.8))
                   box(self, Vector3(0.08, 0.025, 3), Vector3(1.25, -0.02, z), Color(0.95, 0.92, 0.8))
+
               for side in [-1.0, 1.0]:
                   for i in range(15):
                       var h := randf_range(5, 10)
                       var w := randf_range(3, 4.5)
-                      box(self, Vector3(w, h, 5), Vector3(side * 8, h / 2, -12 - i * 15),
-                          [Color(0.82, 0.57, 0.39), Color(0.45, 0.67, 0.72), Color(0.78, 0.72, 0.55)][i % 3])
+                      var colors := [
+                          Color(0.82, 0.57, 0.39),
+                          Color(0.45, 0.67, 0.72),
+                          Color(0.78, 0.72, 0.55)
+                      ]
+                      box(self, Vector3(w, h, 5), Vector3(side * 8, h / 2, -12 - i * 15), colors[i % 3])
 
           func make_player() -> void:
               player = Node3D.new()
               player.position.z = PLAYER_Z
               add_child(player)
+
               body = MeshInstance3D.new()
               var capsule := CapsuleMesh.new()
               capsule.radius = 0.42
@@ -177,11 +203,13 @@ jobs:
               body.position.y = 1.0
               body.material_override = material(Color(0.05, 0.35, 0.8))
               player.add_child(body)
+
               box(player, Vector3(0.65, 0.18, 0.48), Vector3(0, 0.3, 0), Color(0.12, 0.12, 0.15))
 
           func make_ui() -> void:
               var layer := CanvasLayer.new()
               add_child(layer)
+
               hud = Label.new()
               hud.position = Vector2(22, 24)
               hud.add_theme_font_size_override("font_size", 25)
@@ -215,12 +243,14 @@ jobs:
               restart_btn.visible = false
               restart_btn.pressed.connect(func(): get_tree().reload_current_scene())
               layer.add_child(restart_btn)
+
               refresh_hud()
 
           func spawn(kind: String, lane_index: int, z: float) -> void:
               var root := Node3D.new()
               root.position = Vector3(LANES[lane_index], 0, z)
               add_child(root)
+
               if kind == "coin":
                   var coin := MeshInstance3D.new()
                   var mesh := CylinderMesh.new()
@@ -232,20 +262,25 @@ jobs:
                   coin.position.y = 1.1
                   coin.material_override = material(Color(1, 0.72, 0.03))
                   root.add_child(coin)
+
               elif kind == "barrier":
                   box(root, Vector3(1.3, 1, 0.7), Vector3(0, 0.5, 0), Color(0.9, 0.2, 0.1))
                   box(root, Vector3(1.4, 0.12, 0.75), Vector3(0, 0.85, 0), Color(1, 0.78, 0.1))
+
               elif kind == "overhead":
                   box(root, Vector3(1.6, 0.4, 0.7), Vector3(0, 1.85, 0), Color(0.05, 0.55, 0.8))
                   box(root, Vector3(0.16, 1.5, 0.16), Vector3(-0.65, 1, 0), Color(0.05, 0.55, 0.8))
                   box(root, Vector3(0.16, 1.5, 0.16), Vector3(0.65, 1, 0), Color(0.05, 0.55, 0.8))
+
               elif kind == "angkot":
                   box(root, Vector3(1.8, 1.55, 2.7), Vector3(0, 0.95, 0), Color(0.05, 0.62, 0.35))
                   box(root, Vector3(1.5, 0.55, 0.08), Vector3(0, 1.25, -1.38), Color(0.55, 0.82, 0.9))
                   box(root, Vector3(1.5, 0.55, 0.08), Vector3(0, 1.25, 1.38), Color(0.55, 0.82, 0.9))
+
               elif kind == "motor":
                   box(root, Vector3(0.55, 0.65, 1.3), Vector3(0, 0.65, 0), Color(0.9, 0.22, 0.05))
                   box(root, Vector3(0.5, 0.45, 0.5), Vector3(0, 1.15, 0), Color(0.1, 0.12, 0.16))
+
               elif kind == "power":
                   var orb := MeshInstance3D.new()
                   var sphere := SphereMesh.new()
@@ -255,82 +290,110 @@ jobs:
                   orb.position.y = 1.2
                   orb.material_override = material(Color(0.1, 1, 0.35))
                   root.add_child(orb)
+
               objects.append({"node": root, "kind": kind})
 
           func spawn_pattern() -> void:
-              var l := randi_range(0, 2)
-              spawn(["barrier", "overhead", "angkot", "motor"][randi_range(0, 3)], l, SPAWN_Z)
+              var obstacle_lane := randi_range(0, 2)
+              var obstacle := ["barrier", "overhead", "angkot", "motor"][randi_range(0, 3)]
+              spawn(obstacle, obstacle_lane, SPAWN_Z)
+
               var coin_lane := randi_range(0, 2)
               for i in range(5):
                   spawn("coin", coin_lane, SPAWN_Z - 12 - i * 2)
+
               if randf() < 0.16:
                   spawn("power", randi_range(0, 2), SPAWN_Z - 28)
 
           func _process(delta: float) -> void:
               if paused or ended:
                   return
+
               distance += speed * delta
               speed = min(29.0, 17.0 + distance / 230.0)
+
               if jump_timer > 0:
                   jump_timer = maxf(0, jump_timer - delta)
                   player.position.y = sin((jump_timer / 0.78) * PI) * 1.7
               else:
                   player.position.y = 0
+
               if slide_timer > 0:
                   slide_timer = maxf(0, slide_timer - delta)
                   body.scale.y = 0.45
               else:
                   body.scale.y = 1
+
               shield_timer = maxf(0, shield_timer - delta)
               magnet_timer = maxf(0, magnet_timer - delta)
               player.position.x = move_toward(player.position.x, LANES[lane], delta * 13)
+
               spawn_timer -= delta
               if spawn_timer <= 0:
                   spawn_pattern()
                   spawn_timer = randf_range(1.0, 1.45)
+
               move_objects(delta)
               check_collisions()
               refresh_hud()
 
           func move_objects(delta: float) -> void:
               for item in objects:
-                  var n: Node3D = item.node
+                  var n: Node3D = item["node"]
                   if not is_instance_valid(n):
                       continue
+
                   n.position.z += speed * delta
-                  if item.kind == "coin":
+
+                  if item["kind"] == "coin":
                       n.rotate_y(delta * 3.5)
                       if magnet_timer > 0 and absf(n.position.z - PLAYER_Z) < 8:
                           n.position.x = move_toward(n.position.x, player.position.x, delta * 10)
+
                   if n.position.z > 12:
                       n.queue_free()
-              objects = objects.filter(func(item): return is_instance_valid(item.node))
+
+              objects = objects.filter(func(item): return is_instance_valid(item["node"]))
 
           func check_collisions() -> void:
-              for item in objects:
-                  var n: Node3D = item.node
-                  if not is_instance_valid(n) or absf(n.position.z - PLAYER_Z) > 1.1:
+              for i in range(objects.size()):
+                  var item: Dictionary = objects[i]
+                  var n: Node3D = item["node"]
+
+                  if not is_instance_valid(n):
+                      continue
+                  if item["kind"] == "taken":
+                      continue
+                  if absf(n.position.z - PLAYER_Z) > 1.1:
                       continue
                   if absf(n.position.x - player.position.x) > 0.9:
                       continue
-                  match item.kind:
+
+                  match item["kind"]:
                       "coin":
                           coins += 1
                           n.queue_free()
-                          item.kind = "taken"
+                          objects[i]["kind"] = "taken"
+
                       "power":
                           shield_timer = 6
                           magnet_timer = 8
                           n.queue_free()
-                          item.kind = "taken"
+                          objects[i]["kind"] = "taken"
+
                       "barrier":
                           if jump_timer <= 0:
                               hit_obstacle(n)
+
                       "overhead":
                           if slide_timer <= 0:
                               hit_obstacle(n)
+
                       "angkot", "motor":
                           hit_obstacle(n)
+
+                  if ended:
+                      return
 
           func hit_obstacle(n: Node3D) -> void:
               if shield_timer > 0:
@@ -363,6 +426,7 @@ jobs:
           func _input(event: InputEvent) -> void:
               if ended or paused:
                   return
+
               if event is InputEventScreenTouch:
                   if event.pressed:
                       touch_start = event.position
@@ -370,12 +434,14 @@ jobs:
                       var swipe: Vector2 = event.position - touch_start
                       if swipe.length() < 35:
                           return
+
                       if absf(swipe.x) > absf(swipe.y):
                           lane = clampi(lane + (1 if swipe.x > 0 else -1), 0, 2)
                       elif swipe.y < 0 and jump_timer <= 0 and slide_timer <= 0:
                           jump_timer = 0.78
                       elif swipe.y > 0 and slide_timer <= 0 and jump_timer <= 0:
                           slide_timer = 0.72
+
               elif event is InputEventKey and event.pressed:
                   match event.keycode:
                       KEY_LEFT:
@@ -390,38 +456,63 @@ jobs:
                               slide_timer = 0.72
           EOF
 
+      - name: Create Android export preset
+        shell: bash
+        run: |
           cat > export_presets.cfg <<'EOF'
           [preset.0]
+
           name="Android"
           platform="Android"
           runnable=true
           dedicated_server=false
+          custom_features=""
           export_filter="all_resources"
           include_filter=""
           exclude_filter=""
           export_path="build/Lari_Nusantara.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
 
           [preset.0.options]
+
           custom_template/debug=""
           custom_template/release=""
+          gradle_build/use_gradle_build=false
           architectures/armeabi-v7a=false
           architectures/arm64-v8a=true
-          package/unique_name="com.rute.larinusantara"
-          package/name="Lari Nusantara"
+          architectures/x86=false
+          architectures/x86_64=false
           version/code=2
           version/name="2.0"
+          package/unique_name="com.rute.larinusantara"
+          package/name="Lari Nusantara"
+          package/signed=true
+          screen/immersive_mode=true
           screen/orientation=1
           EOF
 
-      - name: Configure Android signing and Godot settings
+      - name: Configure Android environment
+        shell: bash
         run: |
-          mkdir -p "$HOME/.android" "$HOME/.config/godot"
-          keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
-            -storepass android -alias androiddebugkey -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
+          mkdir -p "$HOME/.android"
+          mkdir -p "$HOME/.config/godot"
+
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
+
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
+
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
@@ -430,16 +521,20 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import project
-        run: godot --headless --editor --path . --quit
+      - name: Import Godot project
+        run: |
+          godot --headless --editor --path . --quit
 
       - name: Export APK
+        shell: bash
         run: |
+          mkdir -p build
           godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk
           test -s build/Lari_Nusantara.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Lari-Nusantara-APK-v2
+          name: Lari-Nusantara-APK
           path: build/Lari_Nusantara.apk
+          if-no-files-found: error
