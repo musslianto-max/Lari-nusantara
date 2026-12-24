@@ -75,6 +75,7 @@ jobs:
           [rendering]
           renderer/rendering_method="gl_compatibility"
           renderer/rendering_method.mobile="gl_compatibility"
+          rendering/textures/vram_compression/import_etc2_astc=true
           EOF
 
           cat > scenes/Main.tscn <<'EOF'
@@ -379,7 +380,6 @@ jobs:
           package/name="Lari Nusantara"
           version/code=1
           version/name="1.0"
-          screen/orientation=1
           EOF
 
       - name: Configure Android signing
