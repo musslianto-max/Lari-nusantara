@@ -412,6 +412,10 @@ jobs:
           godot --headless --editor --path . --quit
 
       - name: Export APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk
           test -s build/Lari_Nusantara.apk
