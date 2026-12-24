@@ -3,23 +3,19 @@ name: Build Lari Nusantara APK
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-22.04
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -32,12 +28,10 @@ jobs:
             platform-tools
             platforms;android-34
             build-tools;34.0.0
-            cmdline-tools;latest
             cmake;3.10.2.4988404
             ndk;23.2.8568313
 
-      - name: Install Godot 4.3
-        shell: bash
+      - name: Install Godot 4.3 and export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
@@ -45,16 +39,13 @@ jobs:
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
 
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-          mkdir -p /tmp/godot-templates
+          mkdir -p /tmp/godot-templates "$HOME/.local/share/godot/export_templates/4.3.stable"
           unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
-
-          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           cp -r /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
-          godot --version
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
 
-      - name: Create project files
+      - name: Create Lari Nusantara game
         shell: bash
         run: |
           mkdir -p scenes scripts build
@@ -143,7 +134,7 @@ jobs:
                   var z := -18.0 - i * 13.0
                   if i % 3 == 0:
                       for j in range(5):
-                          spawn("coin", 1, z - j * 2.0)
+                          spawn("coin", i % 3, z - j * 2.0)
                   else:
                       spawn(["barrier", "overhead", "angkot"][i % 3], i % 3, z)
 
@@ -151,12 +142,14 @@ jobs:
               var world := WorldEnvironment.new()
               var env := Environment.new()
               env.background_mode = Environment.BG_SKY
+
               var sky := Sky.new()
               sky.sky_material = ProceduralSkyMaterial.new()
               env.sky = sky
               env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
               env.ambient_light_color = Color(0.75, 0.8, 0.9)
               env.ambient_light_energy = 0.9
+
               world.environment = env
               add_child(world)
 
@@ -185,12 +178,8 @@ jobs:
                   for i in range(15):
                       var h := randf_range(5, 10)
                       var w := randf_range(3, 4.5)
-                      var colors := [
-                          Color(0.82, 0.57, 0.39),
-                          Color(0.45, 0.67, 0.72),
-                          Color(0.78, 0.72, 0.55)
-                      ]
-                      box(self, Vector3(w, h, 5), Vector3(side * 8, h / 2, -12 - i * 15), colors[i % 3])
+                      box(self, Vector3(w, h, 5), Vector3(side * 8, h / 2, -12 - i * 15),
+                          [Color(0.82, 0.57, 0.39), Color(0.45, 0.67, 0.72), Color(0.78, 0.72, 0.55)][i % 3])
 
           func make_player() -> void:
               player = Node3D.new()
@@ -216,6 +205,7 @@ jobs:
               hud.position = Vector2(22, 24)
               hud.add_theme_font_size_override("font_size", 25)
               hud.add_theme_color_override("font_color", Color.WHITE)
+              hud.add_theme_color_override("font_shadow_color", Color.BLACK)
               layer.add_child(hud)
 
               message = Label.new()
@@ -226,6 +216,7 @@ jobs:
               message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
               message.add_theme_font_size_override("font_size", 38)
               message.add_theme_color_override("font_color", Color.WHITE)
+              message.add_theme_color_override("font_shadow_color", Color.BLACK)
               layer.add_child(message)
 
               pause_btn = Button.new()
@@ -243,6 +234,7 @@ jobs:
               restart_btn.visible = false
               restart_btn.pressed.connect(func(): get_tree().reload_current_scene())
               layer.add_child(restart_btn)
+
               refresh_hud()
 
           func spawn(kind: String, lane_index: int, z: float) -> void:
@@ -293,9 +285,8 @@ jobs:
               objects.append({"node": root, "kind": kind})
 
           func spawn_pattern() -> void:
-              var obstacle_lane := randi_range(0, 2)
-              var obstacle := ["barrier", "overhead", "angkot", "motor"][randi_range(0, 3)]
-              spawn(obstacle, obstacle_lane, SPAWN_Z)
+              var l := randi_range(0, 2)
+              spawn(["barrier", "overhead", "angkot", "motor"][randi_range(0, 3)], l, SPAWN_Z)
 
               var coin_lane := randi_range(0, 2)
               for i in range(5):
@@ -325,6 +316,7 @@ jobs:
 
               shield_timer = maxf(0, shield_timer - delta)
               magnet_timer = maxf(0, magnet_timer - delta)
+
               player.position.x = move_toward(player.position.x, LANES[lane], delta * 13)
 
               spawn_timer -= delta
@@ -338,12 +330,13 @@ jobs:
 
           func move_objects(delta: float) -> void:
               for item in objects:
-                  var n: Node3D = item["node"]
+                  var n: Node3D = item.node
                   if not is_instance_valid(n):
                       continue
+
                   n.position.z += speed * delta
 
-                  if item["kind"] == "coin":
+                  if item.kind == "coin":
                       n.rotate_y(delta * 3.5)
                       if magnet_timer > 0 and absf(n.position.z - PLAYER_Z) < 8:
                           n.position.x = move_toward(n.position.x, player.position.x, delta * 10)
@@ -351,41 +344,39 @@ jobs:
                   if n.position.z > 12:
                       n.queue_free()
 
-              objects = objects.filter(func(item): return is_instance_valid(item["node"]))
+              objects = objects.filter(func(item): return is_instance_valid(item.node))
 
           func check_collisions() -> void:
-              for i in range(objects.size()):
-                  var item: Dictionary = objects[i]
-                  var n: Node3D = item["node"]
+              for item in objects:
+                  var n: Node3D = item.node
+                  if not is_instance_valid(n) or absf(n.position.z - PLAYER_Z) > 1.1:
+                      continue
 
-                  if not is_instance_valid(n) or item["kind"] == "taken":
-                      continue
-                  if absf(n.position.z - PLAYER_Z) > 1.1:
-                      continue
                   if absf(n.position.x - player.position.x) > 0.9:
                       continue
 
-                  match item["kind"]:
+                  match item.kind:
                       "coin":
                           coins += 1
                           n.queue_free()
-                          objects[i]["kind"] = "taken"
+                          item.kind = "taken"
+
                       "power":
                           shield_timer = 6
                           magnet_timer = 8
                           n.queue_free()
-                          objects[i]["kind"] = "taken"
+                          item.kind = "taken"
+
                       "barrier":
                           if jump_timer <= 0:
                               hit_obstacle(n)
+
                       "overhead":
                           if slide_timer <= 0:
                               hit_obstacle(n)
+
                       "angkot", "motor":
                           hit_obstacle(n)
-
-                  if ended:
-                      return
 
           func hit_obstacle(n: Node3D) -> void:
               if shield_timer > 0:
@@ -406,11 +397,13 @@ jobs:
                   power += "  PELINDUNG"
               if magnet_timer > 0:
                   power += "  MAGNET"
+
               hud.text = "LARI NUSANTARA\nJarak %d m     Koin %d%s" % [int(distance), coins, power]
 
           func toggle_pause() -> void:
               if ended:
                   return
+
               paused = not paused
               message.text = "JEDA" if paused else ""
               pause_btn.text = "▶" if paused else "Ⅱ"
@@ -426,6 +419,7 @@ jobs:
                       var swipe: Vector2 = event.position - touch_start
                       if swipe.length() < 35:
                           return
+
                       if absf(swipe.x) > absf(swipe.y):
                           lane = clampi(lane + (1 if swipe.x > 0 else -1), 0, 2)
                       elif swipe.y < 0 and jump_timer <= 0 and slide_timer <= 0:
@@ -447,48 +441,32 @@ jobs:
                               slide_timer = 0.72
           EOF
 
-      - name: Create Android export preset
-        shell: bash
-        run: |
           cat > export_presets.cfg <<'EOF'
           [preset.0]
-
           name="Android"
           platform="Android"
           runnable=true
           dedicated_server=false
-          custom_features=""
           export_filter="all_resources"
           include_filter=""
           exclude_filter=""
           export_path="build/Lari_Nusantara.apk"
-          encryption_include_filters=""
-          encryption_exclude_filters=""
-          encrypt_pck=false
-          encrypt_directory=false
 
           [preset.0.options]
-
           custom_template/debug=""
           custom_template/release=""
-          gradle_build/use_gradle_build=false
           architectures/armeabi-v7a=false
           architectures/arm64-v8a=true
-          architectures/x86=false
-          architectures/x86_64=false
-          version/code=2
-          version/name="2.0"
           package/unique_name="com.rute.larinusantara"
           package/name="Lari Nusantara"
-          package/signed=true
-          screen/immersive_mode=true
+          version/code=2
+          version/name="2.0"
           screen/orientation=1
           EOF
 
-      - name: Configure Android signing
-        shell: bash
+      - name: Configure Android signing and Godot settings
         run: |
-          mkdir -p "$HOME/.android"
+          mkdir -p "$HOME/.android" "$HOME/.config/godot"
 
           keytool -genkeypair -v \
             -keystore "$HOME/.android/debug.keystore" \
@@ -499,11 +477,6 @@ jobs:
             -keysize 2048 \
             -validity 10000 \
             -dname "CN=Android Debug,O=Android,C=US"
-
-      - name: Configure Godot Android paths
-        shell: bash
-        run: |
-          mkdir -p "$HOME/.config/godot"
 
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
@@ -517,30 +490,16 @@ jobs:
           EOF
 
       - name: Import project
-        shell: bash
         run: |
           godot --headless --editor --path . --quit
 
-      - name: Validate Android export preset
-        shell: bash
-        run: |
-          godot --headless --editor --path . --quit --verbose 2>&1 | tee godot-import.log
-          grep -n -i -E "android|error|warning|export" godot-import.log || true
-
       - name: Export APK
-        shell: bash
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ github.workspace }}/../.android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
-          mkdir -p build
-          godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk 2>&1 | tee export.log
+          godot --headless --verbose --path . --export-debug "Android" build/Lari_Nusantara.apk
           test -s build/Lari_Nusantara.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Lari-Nusantara-APK
+          name: Lari-Nusantara-APK-v2
           path: build/Lari_Nusantara.apk
-          if-no-files-found: error
