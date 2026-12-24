@@ -1,0 +1,162 @@
+
+name: Build Lari Nusantara APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    container:
+      image: barichello/godot-ci:4.3.0
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create game project
+        run: |
+          mkdir -p scenes scripts build
+
+          cat > project.godot <<'EOF'
+          config_version=5
+
+          [application]
+          config/name="Lari Nusantara"
+          run/main_scene="res://scenes/Main.tscn"
+
+          [display]
+          window/size/viewport_width=720
+          window/size/viewport_height=1280
+          window/handheld/orientation=1
+
+          [rendering]
+          renderer/rendering_method="gl_compatibility"
+          EOF
+
+          cat > scenes/Main.tscn <<'EOF'
+          [gd_scene load_steps=2 format=3]
+
+          [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+
+          [node name="Main" type="Node3D"]
+          script = ExtResource("1")
+          EOF
+
+          cat > scripts/game.gd <<'EOF'
+          extends Node3D
+
+          var player
+          var speed = 9.0
+          var lane = 1
+          var score = 0
+          var label
+
+          func _ready():
+              var light = DirectionalLight3D.new()
+              light.rotation_degrees = Vector3(-45, -30, 0)
+              add_child(light)
+
+              var camera = Camera3D.new()
+              camera.position = Vector3(0, 5, 9)
+              camera.rotation_degrees = Vector3(-20, 0, 0)
+              camera.current = true
+              add_child(camera)
+
+              var road = MeshInstance3D.new()
+              var road_mesh = BoxMesh.new()
+              road_mesh.size = Vector3(8, 0.2, 200)
+              road.mesh = road_mesh
+              road.position = Vector3(0, -0.2, -80)
+              add_child(road)
+
+              player = MeshInstance3D.new()
+              var body = CapsuleMesh.new()
+              body.radius = 0.45
+              body.height = 1.8
+              player.mesh = body
+              player.position = Vector3(0, 1, 2)
+              add_child(player)
+
+              for i in range(12):
+                  var obstacle = MeshInstance3D.new()
+                  var box = BoxMesh.new()
+                  box.size = Vector3(1, 1.5, 1)
+                  obstacle.mesh = box
+                  obstacle.position = Vector3(
+                      [-2.5, 0.0, 2.5][i % 3],
+                      0.75,
+                      -i * 12.0 - 10
+                  )
+                  add_child(obstacle)
+
+              label = Label.new()
+              label.text = "LARI NUSANTARA  |  0 m"
+              label.position = Vector2(25, 45)
+              label.add_theme_font_size_override("font_size", 30)
+              var ui = CanvasLayer.new()
+              ui.add_child(label)
+              add_child(ui)
+
+          func _process(delta):
+              score += speed * delta
+              player.position.x = move_toward(
+                  player.position.x,
+                  (lane - 1) * 2.5,
+                  delta * 10
+              )
+              label.text = "LARI NUSANTARA  |  %d m" % int(score)
+
+          func _unhandled_input(event):
+              if event is InputEventScreenTouch and event.pressed:
+                  if event.position.x < 360:
+                      lane = max(0, lane - 1)
+                  else:
+                      lane = min(2, lane + 1)
+              elif event is InputEventKey and event.pressed:
+                  if event.keycode == KEY_LEFT:
+                      lane = max(0, lane - 1)
+                  if event.keycode == KEY_RIGHT:
+                      lane = min(2, lane + 1)
+          EOF
+
+          cat > export_presets.cfg <<'EOF'
+          [preset.0]
+
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/Lari_Nusantara.apk"
+
+          [preset.0.options]
+
+          custom_template/debug=""
+          custom_template/release=""
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          package/unique_name="com.rute.larinusantara"
+          package/name="Lari Nusantara"
+          version/code=1
+          version/name="1.0"
+          screen/orientation=1
+          EOF
+
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+
+      - name: Export Android APK
+        run: |
+          godot --headless --path . --export-debug "Android" build/Lari_Nusantara.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lari-Nusantara-APK
+          path: build/Lari_Nusantara.apk
