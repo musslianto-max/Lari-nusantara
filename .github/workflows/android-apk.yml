@@ -64,8 +64,8 @@ jobs:
 
           [rendering]
           renderer/rendering_method="gl_compatibility"
-          EOF
           textures/vram_compression/import_etc2_astc=true
+          EOF
 
           cat > scenes/Main.tscn <<'EOF'
           [gd_scene load_steps=2 format=3]
