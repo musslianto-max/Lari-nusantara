@@ -108,14 +108,21 @@ func make_environment() -> void:
 func make_road() -> void:
 	world_root = Node3D.new()
 	add_child(world_root)
-	var asphalt := material(Color(0.24, 0.23, 0.19))
-	var sidewalk := material(Color(0.38, 0.36, 0.29))
-	var line_mat := material(Color(0.58, 0.49, 0.31), 0.8)
-	var grass := material(Color(0.12, 0.22, 0.13))
+	var asphalt := material(Color(0.34, 0.32, 0.27))
+	var sidewalk := material(Color(0.22, 0.22, 0.19))
+	var line_mat := material(Color(0.38, 0.34, 0.26), 0.9)
+	var grass := material(Color(0.12, 0.20, 0.12))
 	box(world_root, Vector3(ROAD_WIDTH, 0.25, 260), Vector3(0, -0.2, -105), asphalt)
 	box(world_root, Vector3(2.0, 0.18, 260), Vector3(-5.5, -0.22, -105), sidewalk)
 	box(world_root, Vector3(2.0, 0.18, 260), Vector3(5.5, -0.22, -105), sidewalk)
 	box(world_root, Vector3(40, 0.15, 260), Vector3(0, -0.34, -105), grass)
+	# Weathered stone paving overlays the old asphalt surface.
+	var paving := material(Color(0.38, 0.35, 0.29))
+	for tile in range(44):
+		var tz := 8.0 - float(tile) * 6.0
+		for tx in [-1.5, 0.0, 1.5]:
+			var slab := box(world_root, Vector3(1.43, 0.10, 5.75), Vector3(tx, -0.045, tz), paving)
+			slab.material_override = material(Color(randf_range(0.29, 0.40), randf_range(0.27, 0.37), randf_range(0.22, 0.32)))
 	for i in range(42):
 		var z := 8.0 - float(i) * 6.0
 		box(world_root, Vector3(0.075, 0.025, 2.6), Vector3(-1.18, -0.055, z), line_mat)
@@ -130,19 +137,35 @@ func make_road() -> void:
 			scenery.append(segment)
 
 func make_building(parent: Node3D, side: float) -> void:
-	var palette := [Color(0.34, 0.31, 0.24), Color(0.43, 0.39, 0.29), Color(0.52, 0.47, 0.35), Color(0.29, 0.32, 0.27)]
-	var wall := material(palette[randi_range(0, palette.size() - 1)])
-	var trim := material(Color(0.19, 0.18, 0.14))
-	var w := randf_range(3.2, 5.2)
-	var h := randf_range(5.0, 12.0)
-	var d := randf_range(5.0, 8.0)
-	var center_x := side * randf_range(1.5, 3.0)
-	box(parent, Vector3(w, h, d), Vector3(center_x, h * 0.5 - 0.05, -2.0), wall)
-	box(parent, Vector3(w + 0.15, 0.22, d + 0.15), Vector3(center_x, h - 0.05, -2.0), trim)
-	for row in range(1, int(h / 1.8)):
-		for col in range(2):
-			var wx := center_x + (float(col) - 0.5) * w * 0.48
-			box(parent, Vector3(0.62, 0.85, 0.06), Vector3(wx, float(row) * 1.55, -2.0 - d * 0.501), material(Color(0.16, 0.31, 0.39), 0.28, 0.15))
+	var stone := material(Color(0.40, 0.37, 0.29))
+	var dark_stone := material(Color(0.24, 0.23, 0.19))
+	var moss := material(Color(0.18, 0.25, 0.15))
+	var x := side * randf_range(2.8, 4.0)
+	var h := randf_range(4.5, 8.0)
+	for pillar_index in range(2):
+		var px := x + side * float(pillar_index) * 1.8
+		var shaft := CylinderMesh.new()
+		shaft.top_radius = 0.34
+		shaft.bottom_radius = 0.48
+		shaft.height = h
+		mesh_node(parent, shaft, Vector3(px, h * 0.5, -2.0), stone)
+		var base := CylinderMesh.new()
+		base.top_radius = 0.62
+		base.bottom_radius = 0.66
+		base.height = 0.32
+		mesh_node(parent, base, Vector3(px, 0.16, -2.0), dark_stone)
+		box(parent, Vector3(1.12, 0.28, 1.12), Vector3(px, h - 0.12, -2.0), dark_stone)
+		for band in range(3):
+			var ring := TorusMesh.new()
+			ring.inner_radius = 0.34
+			ring.outer_radius = 0.40
+			mesh_node(parent, ring, Vector3(px, 0.7 + float(band) * 1.1, -2.0), moss if band == 1 else dark_stone)
+	if randf() > 0.35:
+		box(parent, Vector3(2.2, 0.42, 1.0), Vector3(x + side * 0.9, h, -2.0), stone)
+	for rubble in range(3):
+		var sz := Vector3(randf_range(0.5, 1.2), randf_range(0.25, 0.7), randf_range(0.5, 1.1))
+		var block := box(parent, sz, Vector3(x + randf_range(-1.2, 1.2), sz.y * 0.5, randf_range(-5.0, 3.0)), dark_stone)
+		block.rotation.y = randf_range(-0.5, 0.5)
 
 func make_tree(parent: Node3D, side: float) -> void:
 	var trunk := material(Color(0.28, 0.18, 0.12))
