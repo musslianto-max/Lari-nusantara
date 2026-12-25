@@ -82,7 +82,7 @@ func _ready():
 	kamera = Camera3D.new()
 	kamera.fov = 72.0
 	kamera.near = 0.15
-	kamera.far = 260.0
+	kamera.far = 300.0
 	add_child(kamera)
 	kamera.make_current()
 	hud = Hud.new()

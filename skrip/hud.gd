@@ -144,6 +144,10 @@ func siapkan(p):
 	t_musik = _tombol("Musik: Nyala", 24, Color(0.12, 0.17, 0.28), permainan.tombol_musik)
 	bawah.add_child(t_suara)
 	bawah.add_child(t_musik)
+	var sumber = _label(18)
+	sumber.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sumber.text = "Rute: Stasiun Surabaya Pasar Turi\nPeta © OpenStreetMap contributors (ODbL)"
+	menu.add_child(sumber)
 
 
 func kilatkan(warna):

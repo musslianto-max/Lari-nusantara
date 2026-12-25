@@ -1,15 +1,16 @@
 extends Node3D
-# Stasiun, peron, langit, dan cahaya. Pemandangan bergerak lalu diputar ulang tiap 90 m
+# Kota dibangun dari peta asli Stasiun Surabaya Pasar Turi. Peta (c) OpenStreetMap contributors, ODbL
 
 const PUTARAN = 90.0
 const Sendi = preload("res://skrip/sendi.gd")
 
 var jalur: Node3D
-var pemandangan = []
+var kota: Node3D
+var info = {}
+var bahan_kota = {}
+var orang = []
 var pohon = []
 var pejalan = []
-var gedung: Node3D
-var nomor_stasiun = 0
 var waktu = 0.0
 var cache = {}
 
@@ -18,54 +19,47 @@ func model(nama):
 	if not cache.has(nama):
 		cache[nama] = load("res://model/" + nama + ".glb")
 		var contoh = cache[nama].instantiate()
-		poles(contoh, nama.begins_with("warga"), nama == "jalur" or nama == "latar", nama.begins_with("kereta") or nama == "stasiun" or nama == "koin")
+		_pasang_bahan(contoh)
+		poles(contoh, nama.begins_with("warga"), nama == "jalur", nama.begins_with("kereta") or nama == "stasiun" or nama == "koin")
 		contoh.free()
 	return cache[nama].instantiate()
 
 
-func taruh(nama, x, z, putar = 0.0, y = 0.0):
-	var n = model(nama)
-	add_child(n)
-	n.position = Vector3(x, y, z)
-	n.rotation.y = putar
-	pemandangan.append(n)
-	return n
-
-
 func siapkan():
 	_langit()
+	info = JSON.parse_string(FileAccess.get_file_as_string("res://model/kota.json"))
 	jalur = model("jalur")
 	add_child(jalur)
-	var latar = model("latar")
-	add_child(latar)
+	_rapikan_jalur()
+	kota = Node3D.new()
+	add_child(kota)
+	_kota()
+	_cakrawala()
 	for n in range(2):
 		var s = -1.0 if n == 0 else 1.0
-		for i in range(6):
-			taruh("peron_%d_%d" % [n, i % 3], 0.0, 6.0 - i * 9.0)
-			taruh("ruko_%d" % ((i + n * 2) % 4), s * 15.4, 6.0 - i * 9.0, -s * PI / 2.0)
-		for i in range(4):
-			taruh("kereta_%d" % (i % 3), s * 10.95, 3.0 - i * 13.6)
-		for i in range(10):
-			taruh("semak", s * 10.6, 4.0 - i * 9.0)
-		for i in range(11, 18):
-			var z = 6.0 - i * 5.0
-			var k = i % 6
-			if k == 0 or k == 3:
-				taruh("rumah_%d" % (i % 3), s * 12.9, z, -s * PI / 2.0)
-			elif k == 4:
-				taruh("bendera", s * 10.9, z)
-			else:
-				var p = taruh("pohon" if k == 2 else "nyiur", s * 11.0, z, randf() * TAU)
-				pohon.append([p, randf() * TAU])
-		for i in range(10):
-			var o = taruh("warga_%d" % ((i * 5 + n * 2) % 6), s * (5.0 if i % 4 == 0 else randf_range(5.1, 8.2)), 5.0 - i * 5.4 + randf_range(-1.6, 1.6), s * PI / 2.0 + randf_range(-0.8, 0.8), 1.02)
+		var batas = info["kiri"] if n == 0 else info["kanan"]
+		var banyak = int((batas[1] - batas[0]) / 9.0)
+		for i in range(banyak):
+			var p = _pasang("peron_%d_%d" % [n, i % 3], 0.0, batas[0] + 4.5 + i * 9.0, 0.0, 0.0, 110.0)
+			_papan_arah(p)
+		for i in range(9):
+			var o = model("warga_%d" % ((i * 5 + n * 2) % 6))
+			add_child(o)
+			o.position = Vector3(s * (5.0 if i % 4 == 0 else randf_range(5.1, 8.2)), 1.02, 3.0 - i * 6.0 + randf_range(-1.6, 1.6))
+			o.rotation.y = s * PI / 2.0 + randf_range(-0.8, 0.8)
 			var u = randf_range(1.0, 1.09)
 			o.scale = Vector3(u, u, u)
 			_berdiri(o)
-	gedung = taruh("stasiun", 0.0, -62.0)
-	_nama_stasiun()
-	taruh("gawang", 0.0, -50.0)
-	taruh("gawang", 0.0, -76.0)
+			orang.append({"n": o, "s": s, "x": o.position.x})
+	for p in info["pohon"]:
+		var n = _pasang(p[2], p[0], p[1], randf() * TAU, -0.1, 150.0)
+		var u = p[3] * (1.7 if p[2] == "nyiur" else 1.0)
+		n.scale = Vector3(u, u, u)
+		# dasar batang: nyiur 2,5 m di bawah pusat modelnya
+		n.position.y = 2.5 * u - 0.15 if p[2] == "nyiur" else -0.1
+		pohon.append([n, randf() * TAU])
+	for p in info["parkir"]:
+		_pasang("kereta_%d" % (randi() % 3), p[0], p[1], -p[2], 0.0, 170.0)
 	for i in range(6):
 		var s = 1.0 if i % 2 == 0 else -1.0
 		var w = model("warga_%d" % i)
@@ -74,7 +68,127 @@ func siapkan():
 		var arah = -1.0 if i % 3 == 0 else 1.0
 		if arah > 0.0:
 			w.rotation.y = PI
-		pejalan.append({"n": w, "v": arah * randf_range(0.9, 1.5), "f": randf() * 6.0, "s": sendi(w)})
+		pejalan.append({"n": w, "s_": s, "v": arah * randf_range(0.9, 1.5), "f": randf() * 6.0, "s": sendi(w)})
+
+
+# Model buatan alat peta memakai nama bahan "kota_*"; isinya dipasang di sini
+func _pasang_bahan(n):
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		for i in range(m.mesh.get_surface_count()):
+			var b = m.mesh.surface_get_material(i)
+			if b != null and b.resource_name.begins_with("kota_"):
+				var nama = b.resource_name.substr(5)
+				if not bahan_kota.has(nama):
+					bahan_kota[nama] = _bahan_kota(nama)
+				m.mesh.surface_set_material(i, bahan_kota[nama])
+
+
+# Benda tetap di peta: x ke kanan rel, s meter sepanjang rel asli
+func _pasang(nama, x, s, putar, y, jauh):
+	var n = model(nama)
+	kota.add_child(n)
+	n.position = Vector3(x, y, -s)
+	n.rotation.y = putar
+	for m in n.find_children("*", "GeometryInstance3D", true, false):
+		m.visibility_range_end = jauh
+	return n
+
+
+# Peron, tanah, dan kabel listrik bawaan diganti: lintas Pasar Turi memakai kereta diesel
+func _rapikan_jalur():
+	for m in jalur.find_children("*", "MeshInstance3D", true, false):
+		var k = m.mesh.get_aabb()
+		var bahan = m.mesh.surface_get_material(0)
+		if bahan != null and bahan.resource_name in ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m15"]:
+			m.visible = false
+		elif k.size.x < 0.05 and k.size.y < 0.05:
+			m.visible = false
+
+
+func _papan_arah(n):
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		for i in range(m.mesh.get_surface_count()):
+			var b = m.mesh.surface_get_material(i)
+			if b is BaseMaterial3D and b.albedo_texture != null and b.albedo_texture.resource_path.ends_with("_4.png"):
+				b.albedo_texture = load("res://tekstur/kota_arah.png")
+
+
+func _kota():
+	var n = load("res://model/kota.glb").instantiate()
+	kota.add_child(n)
+	var bahan = bahan_kota
+	for m in n.find_children("*", "MeshInstance3D", true, false):
+		m.visibility_range_end = 290.0
+		for i in range(m.mesh.get_surface_count()):
+			var nama = m.mesh.surface_get_material(i).resource_name
+			if not bahan.has(nama):
+				bahan[nama] = _bahan_kota(nama)
+			m.mesh.surface_set_material(i, bahan[nama])
+
+
+# Kota jauh yang berkabut, supaya ujung peta tidak tampak kosong
+func _cakrawala():
+	var b = StandardMaterial3D.new()
+	b.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	b.albedo_texture = load("res://tekstur/kota_cakrawala.png")
+	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	b.disable_fog = true
+	b.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for i in range(3):
+		var m = MeshInstance3D.new()
+		var q = QuadMesh.new()
+		q.size = Vector2(300.0, 34.0)
+		m.mesh = q
+		m.material_override = b
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(m)
+		var a = (i - 1) * 0.95
+		m.position = Vector3(sin(a) * 275.0, 9.0, -cos(a) * 275.0)
+		m.rotation.y = -a
+
+
+func _bahan_kota(nama):
+	var b = StandardMaterial3D.new()
+	b.vertex_color_use_as_albedo = true
+	b.vertex_color_is_srgb = true
+	b.roughness = 0.9
+	b.metallic_specular = 0.35
+	b.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var t = "res://tekstur/kota_" + nama + ".png"
+	if ResourceLoader.exists(t):
+		b.albedo_texture = load(t)
+	t = "res://tekstur/kota_" + nama + "_n.png"
+	if ResourceLoader.exists(t):
+		b.normal_enabled = true
+		b.normal_texture = load(t)
+	if nama == "air":
+		b.roughness = 0.08
+		b.metallic_specular = 0.6
+	elif nama == "baja":
+		b.metallic = 0.85
+		b.roughness = 0.35
+	elif nama == "seng":
+		b.metallic = 0.25
+		b.roughness = 0.6
+	elif nama == "warna":
+		b.roughness = 0.65
+	elif nama == "kereta":
+		b.roughness = 0.38
+		b.metallic = 0.12
+	elif nama.begins_with("daun"):
+		b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		b.alpha_scissor_threshold = 0.35
+		b.cull_mode = BaseMaterial3D.CULL_DISABLED
+		b.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		b.backlight_enabled = true
+		b.backlight = Color(0.16, 0.22, 0.06)
+	return b
+
+
+# Apakah ada peron di sisi ini pada titik s
+func _ada_peron(sisi, s):
+	var b = info["kiri"] if sisi < 0.0 else info["kanan"]
+	return s > b[0] + 1.0 and s < b[1] - 1.0
 
 
 # Penumpang menunggu: tiap orang berdiri dengan sikap berbeda
@@ -132,7 +246,7 @@ func _langit():
 	e.glow_hdr_threshold = 1.4
 	e.fog_enabled = true
 	e.fog_light_color = Color(0.55, 0.66, 0.76)
-	e.fog_density = 0.0022
+	e.fog_density = 0.0036
 	e.fog_sky_affect = 0.0
 	e.adjustment_enabled = true
 	e.adjustment_contrast = 1.06
@@ -166,7 +280,7 @@ static func poles(n, orang, bersih = false, tipis = false):
 				continue
 			if n.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
 				b.vertex_color_use_as_albedo = true
-			if orang or bersih or b.detail_enabled or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			if orang or bersih or b.resource_name == "" or b.detail_enabled or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				continue
 			b.detail_enabled = true
 			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -181,25 +295,21 @@ static func poles(n, orang, bersih = false, tipis = false):
 		poles(c, orang, bersih, tipis)
 
 
-func _nama_stasiun():
-	for i in range(5):
-		var h = gedung.find_child("huruf%d" % i, true, false)
-		if h != null:
-			h.visible = i == nomor_stasiun
-
-
 func perbarui(dt, langkah, jarak):
 	waktu += dt
+	var di = info["awal"] + jarak
 	jalur.position.z = fmod(jarak, 12.0)
-	for n in pemandangan:
+	kota.position.z = di
+	for o in orang:
+		var n = o["n"]
 		n.position.z += langkah
-		if n.position.z > 11.0:
-			n.position.z -= PUTARAN
-			if n == gedung:
-				nomor_stasiun = (nomor_stasiun + 1) % 5
-				_nama_stasiun()
+		if n.position.z > 8.0:
+			n.position.z -= 54.0
+		n.visible = _ada_peron(o["s"], di - n.position.z)
 	var angin = 1.0 + sin(waktu * 0.7) * 0.5 + sin(waktu * 2.3) * 0.3
 	for p in pohon:
+		if absf(p[0].position.z + di) > 70.0:
+			continue
 		p[0].rotation.z = sin(waktu * 1.8 + p[1]) * 0.03 * angin
 		p[0].rotation.x = sin(waktu * 1.4 + p[1] * 2.0) * 0.02 * angin
 	for w in pejalan:
@@ -209,6 +319,7 @@ func perbarui(dt, langkah, jarak):
 			n.position.z -= PUTARAN
 		elif n.position.z < -84.0:
 			n.position.z += PUTARAN
+		n.visible = _ada_peron(w["s_"], di - n.position.z)
 		var f = w["f"] + waktu * absf(w["v"]) * 4.2
 		var s = sin(f) * 0.48
 		var a = w["s"]

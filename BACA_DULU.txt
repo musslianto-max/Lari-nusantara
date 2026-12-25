@@ -22,3 +22,9 @@ sendi: badan, kakiL/R, lututL/R, tanganL/R, sikuL/R.
 SUMBER MODEL MANUSIA
 Bentuk tubuh, kerangka, dan mata berasal dari MakeHuman (makehumancommunity.org),
 aset berlisensi CC0 1.0. Pakaian, rambut, dan kostum dibuat khusus untuk game ini.
+
+SUMBER PETA
+Letak dan bentuk bangunan, jalan, rel, peron, sungai, dan makam di sepanjang rute
+berasal dari OpenStreetMap: (c) OpenStreetMap contributors, lisensi ODbL 1.0
+(openstreetmap.org/copyright). Keterangan ini harus tetap ada di menu game.
+Tinggi yang tidak tercatat, warna, jendela, pohon, dan tiang listrik adalah perkiraan.
