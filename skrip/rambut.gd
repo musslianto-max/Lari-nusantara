@@ -28,7 +28,7 @@ func siapkan(r):
 	m.uv1_scale = Vector3(1.0, 0.35, 1.0)
 	m.roughness = 0.45
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	material_override = m
+	material_override = load("res://skrip/dunia.gd").ke_umum(m, 0.0, 0.5)
 	for h in helai:
 		h["d"] = []
 		h["v"] = []

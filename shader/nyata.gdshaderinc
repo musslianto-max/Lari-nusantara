@@ -1,4 +1,5 @@
 // Bahan nyata: kaca memantulkan langit, celah gelap, noda, lumut, dan variasi supaya tekstur tidak tampak berulang
+#include "res://shader/gi.gdshaderinc"
 global uniform float geser_dunia;
 uniform sampler2D warna : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_peta : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -81,9 +82,16 @@ void fragment() {
 	ROUGHNESS = clamp(mix(b.b * kusam * mix(0.86, 1.10, d2.r) + hijau * 0.2, 0.07, kaca), 0.05, 1.0);
 	METALLIC = mix(logam, 0.0, kaca);
 	SPECULAR = mix(0.40, 1.0, kaca);
-	AO = mix(0.45, 1.0, celah);
-	AO_LIGHT_AFFECT = 0.45;
+	vec3 nd = normal_dunia(n, kedalaman, TANGENT, BINORMAL, NORMAL, INV_VIEW_MATRIX);
+	vec4 gi = cahaya_pantul(letak, nd);
+	EMISSION = ALBEDO * gi.rgb * mix(0.45, 1.0, celah) * (1.0 - logam * 0.6);
+	// pantulan langit hanya muncul di tempat yang terbuka ke langit
+	float buka = mix(0.30, 1.0, smoothstep(0.0, 0.75, gi.a)) * mix(0.5, 1.0, celah);
+	SPECULAR *= buka;
 	// pantulan menguat pada sudut landai
 	float f = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 4.0);
-	METALLIC += kaca * (0.30 + 0.5 * f);
+	vec3 pantul = pantulan_langit(arah_pantul(nd, VIEW, INV_VIEW_MATRIX), ROUGHNESS * (1.0 - kaca)) * buka;
+	EMISSION += pantul * mix(0.04 + 0.5 * f, 1.0, logam) * mix(vec3(1.0), ALBEDO, logam) * (1.0 - ROUGHNESS) * (1.0 - ROUGHNESS) * (1.0 - kaca);
+	EMISSION = mix(EMISSION, dasar * 0.35 * gi.rgb + pantul * vec3(0.88, 0.96, 1.0) * (0.30 + 0.68 * f), kaca);
+	ALBEDO = mix(ALBEDO, vec3(0.02), kaca);
 }

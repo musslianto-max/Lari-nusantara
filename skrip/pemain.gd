@@ -59,6 +59,7 @@ func siapkan():
 	jet.position = Vector3(0, 1.2, 0.36)
 	jet.scale = Vector3(0.62, 0.62, 0.62)
 	jet.visible = false
+	Dunia.poles(jet, false, true)
 	rambut = Rambut.new()
 	add_child(rambut)
 	rambut.siapkan(rangka[0])

@@ -17,6 +17,9 @@ var celah: MeshInstance3D
 var kamera_film: CanvasLayer
 var film: ColorRect
 var laju_film = 0.0
+var surya: DirectionalLight3D
+var kisi: Image
+var mata = 1.0
 var lingkungan: Environment
 
 
@@ -31,6 +34,9 @@ func model(nama):
 
 
 func siapkan():
+	kisi = load("res://tekstur/gi_warna.png").get_image()
+	if kisi.is_compressed():
+		kisi.decompress()
 	_langit()
 	_efek_layar()
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://model/kota.json"))
@@ -114,21 +120,23 @@ func _rapikan_jalur():
 		elif bahan != null and bahan.resource_name == "m12":
 			m.material_override = bahan_nyata("beton", "nyata_beton", {"ukuran": 0.7, "kedalaman": 1.2, "terang": 1.0})
 		elif bahan != null and bahan.resource_name == "m13":
-			bahan.albedo_color = Color(0.20, 0.125, 0.085)
-			bahan.metallic = 0.1
-			bahan.roughness = 0.85
+			bahan.set_shader_parameter("rona", Color(0.40, 0.29, 0.22))
+			bahan.set_shader_parameter("logam", 0.1)
+			bahan.set_shader_parameter("noda", 0.8)
 		elif bahan != null and bahan.resource_name == "m14":
-			bahan.albedo_color = Color(0.62, 0.62, 0.61)
-			bahan.metallic = 0.92
-			bahan.roughness = 0.27
+			bahan.set_shader_parameter("rona", Color(0.62, 0.62, 0.61))
+			bahan.set_shader_parameter("logam", 0.8)
+			bahan.set_shader_parameter("kasar", 0.27)
+			bahan.set_shader_parameter("noda", 0.0)
 
 
 func _papan_arah(n):
 	for m in n.find_children("*", "MeshInstance3D", true, false):
 		for i in range(m.mesh.get_surface_count()):
 			var b = m.mesh.surface_get_material(i)
-			if b is BaseMaterial3D and b.albedo_texture != null and b.albedo_texture.resource_path.ends_with("_4.png"):
-				b.albedo_texture = load("res://tekstur/kota_arah.png")
+			var t = b.get_shader_parameter("warna") if b is ShaderMaterial else null
+			if t != null and t.resource_path.ends_with("_4.png"):
+				b.set_shader_parameter("warna", load("res://tekstur/kota_arah.png"))
 
 
 func _kota():
@@ -187,11 +195,46 @@ const RESEP = {
 }
 
 
+# Kisi cahaya pantul yang dihitung peta/alat/gi.c, dibaca semua shader
+static func _pasang_gi(b):
+	b.set_shader_parameter("gi_warna", load("res://tekstur/gi_warna.png"))
+	b.set_shader_parameter("gi_arah", load("res://tekstur/gi_arah.png"))
+	b.set_shader_parameter("langit_pantul", load("res://tekstur/langit_pantul.png"))
+
+
+# Ubah bahan baku Godot menjadi shader umum yang membaca cahaya pantul
+static func ke_umum(b, noda = 0.0, serat = 0.0):
+	var k = ShaderMaterial.new()
+	k.resource_name = b.resource_name
+	var jenis = "umum"
+	if b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		jenis = "umum_potong"
+	elif b.cull_mode == BaseMaterial3D.CULL_DISABLED:
+		jenis = "umum_dua"
+	k.shader = load("res://shader/" + jenis + ".gdshader")
+	if b.albedo_texture != null:
+		k.set_shader_parameter("warna", b.albedo_texture)
+	if b.normal_enabled and b.normal_texture != null:
+		k.set_shader_parameter("normal_peta", b.normal_texture)
+		k.set_shader_parameter("kedalaman", b.normal_scale)
+	k.set_shader_parameter("derau", load("res://tekstur/nyata_derau.png"))
+	k.set_shader_parameter("rona", b.albedo_color)
+	k.set_shader_parameter("ubin", b.uv1_scale)
+	k.set_shader_parameter("kasar", b.roughness)
+	k.set_shader_parameter("logam", b.metallic)
+	k.set_shader_parameter("titik", 1.0 if b.vertex_color_use_as_albedo else 0.0)
+	k.set_shader_parameter("noda", noda)
+	k.set_shader_parameter("serat", serat)
+	_pasang_gi(k)
+	return k
+
+
 static func bahan_nyata(jenis, gambar, isi = {}):
 	var b = ShaderMaterial.new()
 	b.shader = load("res://shader/" + jenis + ".gdshader")
 	b.set_shader_parameter("derau", load("res://tekstur/nyata_derau.png"))
 	b.set_shader_parameter("bahan", load("res://tekstur/nyata_polos.png"))
+	_pasang_gi(b)
 	for akhir in [["", "warna"], ["_n", "normal_peta"], ["_m", "bahan"]]:
 		var t = "res://tekstur/" + gambar + akhir[0] + ".png"
 		if ResourceLoader.exists(t):
@@ -215,7 +258,7 @@ func _bahan_kota(nama):
 	b.vertex_color_is_srgb = true
 	b.metallic = 0.9
 	b.roughness = 0.28
-	return b
+	return ke_umum(b)
 
 
 # Apakah ada peron di sisi ini pada titik s
@@ -269,9 +312,11 @@ func _langit():
 	e.background_mode = Environment.BG_SKY
 	e.sky = langit
 	e.background_energy_multiplier = 1.12
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.82
-	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	# cahaya sekitar seluruhnya dari kisi cahaya pantul, bukan warna rata
+	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color.BLACK
+	e.ambient_light_energy = 0.0
+	e.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	e.tonemap_mode = Environment.TONE_MAPPER_AGX
 	e.tonemap_exposure = 1.0
 	e.tonemap_white = 6.0
@@ -301,8 +346,12 @@ func _langit():
 	m.light_color = Color(1.0, 0.925, 0.80)
 	m.light_energy = 1.9
 	m.shadow_enabled = true
-	m.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if kuat else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	m.directional_shadow_max_distance = 70.0 if kuat else 48.0
+	m.directional_shadow_blend_splits = true
+	m.directional_shadow_split_1 = 0.11
+	m.directional_shadow_split_2 = 0.26
+	m.directional_shadow_split_3 = 0.52
+	m.shadow_opacity = 0.95
+	surya = m
 	m.light_angular_distance = 0.6
 	m.shadow_blur = 1.6
 
@@ -319,17 +368,11 @@ static func poles(n, orang, bersih = false, tipis = false):
 			if orang:
 				_poles_orang(n, i, b)
 				continue
-			if bersih or b.resource_name == "" or b.detail_enabled or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-				continue
-			b.detail_enabled = true
-			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
-			b.detail_albedo = load("res://tekstur/noda_tipis.png" if tipis else "res://tekstur/noda.png")
-			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
-			b.uv2_triplanar = true
-			b.uv2_scale = Vector3(0.45, 0.45, 0.45)
 			if tipis and b.metallic < 0.5 and b.albedo_texture == null:
 				b.roughness = minf(b.roughness, 0.32)
 				b.metallic = maxf(b.metallic, 0.25)
+			var kotor = 0.0 if bersih or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED else (0.35 if tipis else 0.8)
+			n.mesh.surface_set_material(i, ke_umum(b, kotor))
 	for c in n.get_children():
 		poles(c, orang, bersih, tipis)
 
@@ -346,16 +389,19 @@ static func _poles_orang(n, i, b):
 		if b.normal_enabled and b.normal_texture != null:
 			k.set_shader_parameter("normal_peta", b.normal_texture)
 			k.set_shader_parameter("ada_normal", 1.0)
+		_pasang_gi(k)
 		n.mesh.surface_set_material(i, k)
-	elif b.resource_name in ["kaus", "celana", "kaus_kaki", "kerudung", "topi", "batik", "batik2", "pita", "tas", "rompi"]:
-		b.rim_enabled = true
-		b.rim = 0.35
-		b.rim_tint = 0.75
-		b.metallic_specular = 0.25
+		return
+	var serat = 0.0
+	if b.resource_name in ["kaus", "celana", "kaus_kaki", "kerudung", "topi", "batik", "batik2", "pita", "tas", "rompi"]:
+		serat = 1.0
+	n.mesh.surface_set_material(i, ke_umum(b, 0.0, serat))
 
 
 # Mutu gambar: tinggi memakai bayangan celah dan rasa kamera, ringan mematikannya
 func atur_mutu(tinggi):
+	surya.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if tinggi else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	surya.directional_shadow_max_distance = 80.0 if tinggi else 48.0
 	celah.visible = tinggi
 	kamera_film.visible = tinggi
 
@@ -390,6 +436,12 @@ func perbarui(dt, langkah, jarak):
 	var cepat = clampf((langkah / maxf(dt, 0.001) - 14.0) / 30.0, 0.0, 1.0)
 	laju_film = lerpf(laju_film, cepat, 1.0 - exp(-5.0 * dt))
 	film.material.set_shader_parameter("laju", laju_film)
+	# mata menyesuaikan diri: di bawah atap peron sedikit lebih terang, di tempat terbuka turun lagi
+	var px = clampi(int((info["awal"] + jarak + 14.0) / 1.25), 0, 1049)
+	var titik = kisi.get_pixel(px, 49 * 2 + 24)
+	var terang = titik.g * titik.g * 2.0
+	mata = lerpf(mata, clampf(pow(0.55 / maxf(terang, 0.05), 0.35), 0.92, 1.30), 1.0 - exp(-1.6 * dt))
+	lingkungan.tonemap_exposure = mata
 	lingkungan.sky_rotation.y = -0.62 + waktu * 0.0012
 	var di = info["awal"] + jarak
 	jalur.position.z = fmod(jarak, 12.0)

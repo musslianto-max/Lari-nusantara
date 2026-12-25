@@ -7,6 +7,15 @@ uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform vec4 rona : source_color = vec4(1.0);
 uniform float ada_normal = 0.0;
 
+#include "res://shader/gi.gdshaderinc"
+global uniform float geser_dunia;
+varying vec3 letak;
+
+void vertex() {
+	letak = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	letak.z -= geser_dunia;
+}
+
 void fragment() {
 	vec4 c = texture(warna, UV);
 	vec3 d = texture(derau, UV * 9.0).rgb;
@@ -14,6 +23,9 @@ void fragment() {
 	NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), texture(normal_peta, UV).rgb, ada_normal);
 	ROUGHNESS = 0.44 + 0.16 * d.r;
 	SPECULAR = 0.42;
+	vec4 gi = cahaya_pantul(letak, normal_dunia(NORMAL_MAP, 0.7, TANGENT, BINORMAL, NORMAL, INV_VIEW_MATRIX));
+	EMISSION = ALBEDO * gi.rgb * vec3(1.05, 0.99, 0.96);
+	SPECULAR *= mix(0.25, 1.0, gi.a);
 }
 
 void light() {
