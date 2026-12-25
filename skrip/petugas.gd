@@ -34,6 +34,7 @@ func siapkan():
 	l.spot_range = 15.0
 	l.spot_angle = 19.0
 	l.shadow_enabled = true
+	l.shadow_caster_mask = 2
 	l.shadow_blur = 1.4
 	l.shadow_bias = 0.08
 	l.shadow_normal_bias = 2.0

@@ -4,10 +4,32 @@ render_mode unshaded;
 uniform sampler2D layar : hint_screen_texture, filter_linear, repeat_disable;
 uniform float laju = 0.0;
 uniform float kuat = 1.0;
+uniform float tetes = 0.0;
+
+// Beberapa tetes air di lensa, terutama di tepi supaya jalur tetap terlihat
+vec2 lensa(vec2 uv, float rasio) {
+	vec2 h = vec2(0.0);
+	for (int i = 0; i < 2; i++) {
+		vec2 p = uv * vec2(7.0, 7.0 * rasio) * (1.0 + float(i) * 0.8) + float(i) * 3.7;
+		vec2 c = floor(p);
+		float a = fract(sin(dot(c, vec2(41.3, 289.1))) * 45758.5453);
+		float b = fract(a * 91.7);
+		float t = fract(TIME * 0.11 * (0.6 + b) + a * 5.0);
+		vec2 q = fract(p) - 0.5 - (vec2(b, fract(a * 37.0)) - 0.5) * 0.5;
+		q.y -= max(0.0, t - 0.6) * 0.5;
+		float r = 0.10 + 0.10 * b;
+		float m = smoothstep(r, r * 0.35, length(q)) * step(a, 0.34) * smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.7, t);
+		h -= q * m * 0.22;
+	}
+	return h * smoothstep(0.03, 0.22, dot(uv - 0.5, uv - 0.5));
+}
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 px = SCREEN_PIXEL_SIZE;
+	if (tetes > 0.02) {
+		uv += lensa(uv, px.x / px.y) * tetes;
+	}
 	vec3 c = textureLod(layar, uv, 0.0).rgb;
 	vec3 tepi = textureLod(layar, uv + vec2(px.x, 0.0), 0.0).rgb + textureLod(layar, uv - vec2(px.x, 0.0), 0.0).rgb
 		+ textureLod(layar, uv + vec2(0.0, px.y), 0.0).rgb + textureLod(layar, uv - vec2(0.0, px.y), 0.0).rgb;

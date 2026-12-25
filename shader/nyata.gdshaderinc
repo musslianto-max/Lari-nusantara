@@ -11,8 +11,26 @@ uniform float kusam = 1.0;
 uniform float terang = 1.0;
 uniform float lumut = 0.0;
 uniform float pijar = 0.0;
+global uniform float basah;
+global uniform float hujan;
 varying vec3 letak;
 varying vec3 arah;
+
+// Riak tetes hujan di genangan: cincin yang membesar di tiap petak
+vec2 riak(vec2 p) {
+	vec2 h = vec2(0.0);
+	for (int i = 0; i < 2; i++) {
+		vec2 u = p * (3.1 + float(i) * 1.7) + float(i) * 7.3;
+		vec2 c = floor(u);
+		float a = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+		float t = fract(TIME * (0.9 + a * 0.5) + a * 9.0);
+		vec2 q = fract(u) - 0.5 - (vec2(a, fract(a * 17.0)) - 0.5) * 0.4;
+		float r = length(q);
+		float s = sin((r - t * 0.45) * 42.0) * smoothstep(0.09, 0.0, abs(r - t * 0.45)) * (1.0 - t);
+		h += q / max(r, 0.01) * s;
+	}
+	return h;
+}
 
 void vertex() {
 	letak = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -76,10 +94,32 @@ void fragment() {
 	// kaca: gelap di dalam, memantulkan langit, tidak rata sempurna antar daun jendela
 	vec2 oleng = (texture(derau, letak.zy * 0.13 + letak.x * 0.07).rg - 0.5) * 0.10;
 	n = mix(n, vec3(0.5 + oleng, 1.0), kaca);
+	// basah: permukaan yang kena hujan menggelap dan mengilap, cekungan tanah tergenang
+	float air = 0.0;
+	float genang = 0.0;
+	if (basah > 0.01) {
+		float buka_langit = _lapis(_kisi(letak + arah * 0.45), 0.0).a;
+		air = basah * smoothstep(0.30, 0.62, buka_langit * buka_langit) * (0.35 + 0.65 * smoothstep(-0.2, 0.7, arah.y)) * (1.0 - kaca);
+#ifdef TANPA_ULANG
+		float cekung = d1.r * 0.62 + d2.r * 0.38 - 0.12 * b.g;
+#ifdef PETA_DUNIA
+		genang = smoothstep(0.47, 0.54, cekung) * 0.55;
+#else
+		genang = smoothstep(0.40, 0.47, cekung);
+#endif
+		genang *= smoothstep(0.35, 0.95, air) * smoothstep(0.9, 0.98, arah.y);
+		vec2 rk = riak(letak.xz) * hujan * 0.16;
+		n = mix(n, vec3(0.5 + rk, 1.0), genang);
+#endif
+		dasar *= mix(1.0, 0.56, air * (1.0 - logam));
+		dasar = mix(dasar, dasar * 0.45, genang);
+	}
 	ALBEDO = mix(dasar, dasar * 0.45, kaca);
 	NORMAL_MAP = n;
 	NORMAL_MAP_DEPTH = kedalaman;
 	ROUGHNESS = clamp(mix(b.b * kusam * mix(0.86, 1.10, d2.r) + hijau * 0.2, 0.07, kaca), 0.05, 1.0);
+	ROUGHNESS = mix(ROUGHNESS, max(0.16, ROUGHNESS * 0.42), air);
+	ROUGHNESS = mix(ROUGHNESS, 0.05, genang);
 	METALLIC = mix(logam, 0.0, kaca);
 	SPECULAR = mix(0.40, 1.0, kaca);
 	vec3 nd = normal_dunia(n, kedalaman, TANGENT, BINORMAL, NORMAL, INV_VIEW_MATRIX);
@@ -94,6 +134,7 @@ void fragment() {
 	vec3 pantul = pantulan_langit(ar, ROUGHNESS * (1.0 - kaca)) * buka + kilap_lampu(letak, ar, mix(ROUGHNESS, 0.15, kaca));
 	EMISSION += pantul * mix(0.04 + 0.5 * f, 1.0, logam) * mix(vec3(1.0), ALBEDO, logam) * (1.0 - ROUGHNESS) * (1.0 - ROUGHNESS) * (1.0 - kaca);
 	EMISSION = mix(EMISSION, dasar * 0.35 * gi.rgb + pantul * vec3(0.88, 0.96, 1.0) * (0.30 + 0.68 * f), kaca);
+	EMISSION += pantul * (0.05 + 0.85 * f) * genang;
 	ALBEDO = mix(ALBEDO, vec3(0.02), kaca);
 	EMISSION += c.rgb * cat * pijar;
 #ifdef DINDING
@@ -105,6 +146,8 @@ void fragment() {
 #endif
 #ifdef WARNA
 	// alfa 0: lampu menyala; 0,3 dan 0,6: lampu palang yang berkedip bergantian
+	// cat kuning peringatan memantulkan cahaya
+	EMISSION += cat * (COLOR.r > 0.9 && COLOR.g < 0.75 && COLOR.b < 0.1 ? 0.42 : 0.035);
 	float al = COLOR.a;
 	if (al < 0.15) {
 		EMISSION = COLOR.rgb * 5.0;
@@ -113,7 +156,7 @@ void fragment() {
 	}
 #endif
 #ifdef KERETA
-	EMISSION += c.rgb * cat * vec3(0.17, 0.18, 0.21) * (1.0 - kaca);
+	EMISSION += c.rgb * cat * vec3(0.27, 0.28, 0.32) * (1.0 - kaca);
 	// lampu depan lokomotif, lampu belakang, dan kabin penumpang yang terang
 	vec2 q = UV * 2048.0;
 	float t = dot(c.rgb, vec3(0.33));

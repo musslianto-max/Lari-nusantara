@@ -240,8 +240,46 @@ func _atur_sorot():
 		hidup[i].shadow_enabled = tinggi_mutu and i < 2
 
 
+# Berkas cahaya di bawah lampu; semuanya satu perintah gambar per jenis
+func _berkas(daftar, jari, tinggi, atas, kuat):
+	var c = CylinderMesh.new()
+	c.top_radius = atas
+	c.bottom_radius = jari
+	c.height = tinggi
+	c.cap_top = false
+	c.cap_bottom = false
+	c.radial_segments = 20
+	c.rings = 1
+	c.material = _bahan_berkas(kuat)
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = c
+	mm.instance_count = daftar.size()
+	for i in range(daftar.size()):
+		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, daftar[i][0] - Vector3(0.0, tinggi * 0.5, 0.0)))
+		mm.set_instance_color(i, daftar[i][1])
+	var m = MultiMeshInstance3D.new()
+	m.multimesh = mm
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.custom_aabb = AABB(Vector3(-60, -5, -1400), Vector3(120, 30, 1450))
+	kota.add_child(m)
+
+
+func _bahan_berkas(kuat):
+	var b = ShaderMaterial.new()
+	b.shader = load("res://shader/kerucut.gdshader")
+	b.set_shader_parameter("derau", load("res://tekstur/nyata_derau.png"))
+	b.set_shader_parameter("kuat", kuat)
+	return b
+
+
 func _lampu():
 	_siapkan_kolam()
+	var berkas = []
+	for l in info["jalan"]:
+		berkas.append([Vector3(l[0], l[1], -l[2]), Color(0.62, 0.78, 1.0) if l[3] == 1 else Color(1.0, 0.56, 0.22)])
+	_berkas(berkas, 3.6, 6.7, 0.14, 1.0)
 	var kuning = []
 	var putih = []
 	for l in info["jalan"]:
@@ -263,6 +301,16 @@ func _lampu():
 			for z in [-2.2, 2.0]:
 				peron.append(Vector3(-5.0 if n == 0 else 5.0, 5.26, -(batas[0] + 4.5 + i * 9.0) + z))
 	kota.add_child(_halo(peron, 0.75, Color(0.62, 0.70, 0.78)))
+	var sinar = []
+	for p in peron:
+		sinar.append([p, Color(0.70, 0.80, 0.90)])
+	_berkas(sinar, 1.7, 4.1, 0.30, 0.55)
+
+
+# Tandai benda bergerak: sorot kereta dan senter hanya membayangi yang bertanda ini
+static func bergerak(n):
+	for m in n.find_children("*", "VisualInstance3D", true, false):
+		m.layers |= 2
 
 
 # Lampu untuk rintangan: sorot lokomotif dan lampu peringatan berkedip
@@ -270,6 +318,21 @@ func nyalakan(n, nama):
 	if nama == "kereta_0":
 		n.add_child(_halo([Vector3(-0.13, 2.52, 6.5), Vector3(0.13, 2.52, 6.5)], 0.9, Color(1.0, 0.86, 0.62)))
 		n.add_child(_halo([Vector3(-0.83, 1.16, 6.75), Vector3(0.72, 1.16, 6.75)], 0.45, Color(1.0, 0.86, 0.62)))
+		var c = CylinderMesh.new()
+		c.top_radius = 0.16
+		c.bottom_radius = 2.3
+		c.height = 15.0
+		c.cap_top = false
+		c.cap_bottom = false
+		c.radial_segments = 20
+		c.rings = 1
+		c.material = _bahan_berkas(1.5)
+		var k = MeshInstance3D.new()
+		k.mesh = c
+		k.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		k.position = Vector3(0.0, 2.52 - 1.35, 6.55 + 7.4)
+		k.rotation.x = -PI / 2.0 + 0.18
+		n.add_child(k)
 		var l = SpotLight3D.new()
 		n.add_child(l)
 		l.position = Vector3(0.0, 2.4, 6.9)
@@ -283,6 +346,7 @@ func nyalakan(n, nama):
 		l.shadow_bias = 0.09
 		l.shadow_normal_bias = 2.0
 		l.light_size = 0.1
+		l.shadow_caster_mask = 2
 		sorot.append(l)
 	elif nama == "kereta_1" or nama == "kereta_2":
 		# lampu ekor merah
@@ -442,10 +506,14 @@ static func sendi(n):
 
 
 func _langit():
-	var bahan = PanoramaSkyMaterial.new()
-	bahan.panorama = load("res://tekstur/langit.png")
+	var bahan = ShaderMaterial.new()
+	bahan.shader = load("res://shader/langit.gdshader")
+	bahan.set_shader_parameter("panorama", load("res://tekstur/langit.png"))
+	bahan.set_shader_parameter("derau", load("res://tekstur/nyata_derau.png"))
 	var langit = Sky.new()
 	langit.sky_material = bahan
+	langit.process_mode = Sky.PROCESS_MODE_QUALITY
+	langit.radiance_size = Sky.RADIANCE_SIZE_32
 	var e = Environment.new()
 	lingkungan = e
 	e.background_mode = Environment.BG_SKY

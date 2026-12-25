@@ -9,6 +9,7 @@ uniform float terima = 2.0;
 global uniform float gi_kuat;
 global uniform float geser_dunia;
 global uniform float lampu_nyata;
+global uniform float kilat;
 
 const vec4 JANGKAU = vec4(0.0, 14.0, 24.0, 40.0);
 
@@ -136,6 +137,8 @@ vec4 cahaya_pantul(vec3 p, vec3 n) {
 	// sisa cahaya langit malam: mata yang sudah terbiasa gelap masih melihat bentuk
 	w.a *= w.a;
 	e += vec3(0.075, 0.092, 0.135) * (0.35 + 0.65 * w.a) * (0.75 + 0.25 * n.y) * h.y;
+	// kilat menerangi semua yang terbuka ke langit
+	e += kilat * vec3(0.62, 0.72, 0.95) * w.a * (0.45 + 0.55 * max(n.y, 0.0));
 	return vec4(e * gi_kuat, w.a);
 }
 

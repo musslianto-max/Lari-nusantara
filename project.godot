@@ -44,6 +44,34 @@ limits/opengl/max_lights_per_object=12
 
 [shader_globals]
 
+hujan={
+"type": "float",
+"value": 0.0
+}
+debu_udara={
+"type": "float",
+"value": 0.0
+}
+kabut={
+"type": "float",
+"value": 0.0
+}
+angin={
+"type": "float",
+"value": 0.0
+}
+basah={
+"type": "float",
+"value": 0.0
+}
+mendung={
+"type": "float",
+"value": 0.0
+}
+kilat={
+"type": "float",
+"value": 0.0
+}
 lampu_nyata={
 "type": "float",
 "value": 1.0

@@ -5,6 +5,7 @@ uniform sampler2D warna : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float potong = 0.34;
 #include "res://shader/gi.gdshaderinc"
+global uniform float angin;
 varying vec3 beda;
 varying vec3 letak;
 
@@ -14,7 +15,8 @@ void vertex() {
 	letak = w;
 	float g = sin(TIME * 1.3 + w.x * 0.35 + w.z * 0.28) + 0.5 * sin(TIME * 2.9 + w.z * 0.9);
 	float getar = sin(TIME * 6.5 + w.x * 4.0 + w.y * 5.0) * 0.5 + sin(TIME * 9.1 + w.z * 6.0) * 0.3;
-	float t = clamp(VERTEX.y * 0.14, 0.0, 1.0);
+	float t = clamp(VERTEX.y * 0.14, 0.0, 1.0) * (1.0 + angin * 2.6);
+	g += angin * 1.2;
 	VERTEX.x += (g * 0.05 + 0.03) * t + getar * 0.016 * t;
 	VERTEX.z += g * 0.03 * t + getar * 0.012 * t;
 	vec3 d = textureLod(derau, w.xz * 0.09 + w.y * 0.05, 0.0).rgb;

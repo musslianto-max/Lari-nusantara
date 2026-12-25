@@ -10,6 +10,9 @@ var petir = []
 var lampu: OmniLight3D
 var api = []
 var kejut: MeshInstance3D
+var kepul = []
+var cipratan = []
+var giliran = 0
 var gelombang = 0.0
 
 
@@ -100,6 +103,17 @@ func siapkan():
 	lampu.light_energy = 0.0
 	lampu.light_color = Color(1.0, 0.72, 0.35)
 	add_child(lampu)
+	for i in range(3):
+		var d = _partikel(7, 0.55, bahan("asap", Color(0.20, 0.17, 0.14, 0.34), false), 0.42, true)
+		d.direction = Vector3(0.0, 0.5, 1.0)
+		d.spread = 28.0
+		d.gravity = Vector3(0.0, 0.5, 0.0)
+		kepul.append(d)
+		var a = _partikel(16, 0.38, bahan("pendar", Color(0.30, 0.34, 0.40, 0.8), true), 0.05, true)
+		a.direction = Vector3(0.0, 1.0, 0.9)
+		a.spread = 48.0
+		a.gravity = Vector3(0.0, -9.0, 0.0)
+		cipratan.append(a)
 	kejut = MeshInstance3D.new()
 	var k = PlaneMesh.new()
 	k.size = Vector2(1, 1)
@@ -143,6 +157,17 @@ func _gradasi():
 	t.fill_from = Vector2(0, 0)
 	t.fill_to = Vector2(0, 0.5)
 	return t
+
+
+# Tiap tapak: kepulan debu saat kering, cipratan saat basah
+func langkah(pos, laju, basah):
+	giliran = (giliran + 1) % 3
+	var p = cipratan[giliran] if basah > 0.35 else kepul[giliran]
+	p.position = pos
+	p.initial_velocity_min = laju * (0.35 if basah > 0.35 else 0.55)
+	p.initial_velocity_max = laju * (0.65 if basah > 0.35 else 0.80)
+	p.restart()
+	p.emitting = true
 
 
 func ledakan(pos):

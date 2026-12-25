@@ -12,6 +12,7 @@ uniform float titik = 0.0;
 uniform float noda = 0.0;
 uniform float serat = 0.0;
 uniform float pijar = 0.0;
+global uniform float basah;
 varying vec3 letak;
 varying vec3 dekat;
 varying vec3 sisi;
@@ -39,6 +40,12 @@ void fragment() {
 		a *= mix(1.0, (0.62 + 0.55 * d.g) * (0.80 + 0.35 * e.r), noda);
 		a = mix(a, a * vec3(0.62, 0.50, 0.40), noda * 0.6 * smoothstep(0.60, 0.78, e.g * 0.6 + d.r * 0.45));
 		k = clamp(k * mix(1.0, 0.8 + 0.45 * d.r, noda), 0.08, 1.0);
+	}
+	if (basah > 0.01) {
+		float b = _lapis(_kisi(letak + vec3(0.0, 0.45, 0.0)), 0.0).a;
+		b = basah * smoothstep(0.30, 0.62, b * b);
+		a *= mix(1.0, 0.72, b * (1.0 - logam));
+		k = mix(k, max(0.14, k * 0.5), b);
 	}
 	ALBEDO = a;
 	ROUGHNESS = k;

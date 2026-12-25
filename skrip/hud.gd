@@ -15,6 +15,7 @@ var jeda: Button
 var t_suara: Button
 var t_musik: Button
 var t_grafik: Button
+var t_cuaca: Button
 
 
 func _kotak(warna, sudut_r, tepi = Color(0, 0, 0, 0), lebar = 0):
@@ -147,6 +148,9 @@ func siapkan(p):
 	bawah.add_child(t_musik)
 	t_grafik = _tombol("Grafik: Tinggi", 24, Color(0.12, 0.17, 0.28), permainan.tombol_grafik)
 	bawah.add_child(t_grafik)
+	t_cuaca = _tombol("Cuaca: Otomatis", 24, Color(0.12, 0.17, 0.28), permainan.tombol_cuaca)
+	t_cuaca.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	menu.add_child(t_cuaca)
 	var sumber = _label(18)
 	sumber.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sumber.text = "Rute: Stasiun Surabaya Pasar Turi\nPeta © OpenStreetMap contributors (ODbL)"

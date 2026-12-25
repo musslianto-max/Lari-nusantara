@@ -7,6 +7,7 @@ const Petugas = preload("res://skrip/petugas.gd")
 const Efek = preload("res://skrip/efek.gd")
 const Suara = preload("res://skrip/suara.gd")
 const Hud = preload("res://skrip/hud.gd")
+const Cuaca = preload("res://skrip/cuaca.gd")
 const Gerak = preload("res://skrip/gerak.gd")
 const Halang = preload("res://skrip/halang.gd")
 
@@ -18,6 +19,7 @@ const HK = 2.9
 const BERKAS = "user://rekor.cfg"
 
 var dunia: Node3D
+var cuaca: Node3D
 var pemain: Node3D
 var petugas: Node3D
 var efek: Node3D
@@ -83,6 +85,9 @@ func _ready():
 	suara = Suara.new()
 	add_child(suara)
 	suara.siapkan()
+	cuaca = Cuaca.new()
+	add_child(cuaca)
+	cuaca.siapkan(dunia, suara)
 	gerbang = dunia.model("finish")
 	add_child(gerbang)
 	gerbang.visible = false
@@ -92,6 +97,7 @@ func _ready():
 	kamera.far = 300.0
 	add_child(kamera)
 	kamera.make_current()
+	Dunia.bergerak(pemain)
 	hud = Hud.new()
 	add_child(hud)
 	hud.siapkan(self)
@@ -99,6 +105,8 @@ func _ready():
 	if c.load(BERKAS) == OK:
 		rekor = int(c.get_value("main", "rekor", 0))
 		grafik = bool(c.get_value("main", "grafik", true))
+		cuaca.pilihan = clampi(int(c.get_value("main", "cuaca", 0)), 0, 3)
+		hud.t_cuaca.text = "Cuaca: " + Cuaca.NAMA[cuaca.pilihan]
 	_pasang_grafik()
 
 
@@ -132,6 +140,7 @@ func mulai():
 	gerbang.visible = false
 	pemain.ulang()
 	petugas.ulang()
+	cuaca.ulang()
 	for i in range(5):
 		_baris(-30.0 - i * 15.0)
 	suara.mulai()
@@ -175,7 +184,14 @@ func tombol_grafik():
 	_simpan()
 
 
+func tombol_cuaca():
+	cuaca.pilihan = (cuaca.pilihan + 1) % 4
+	hud.t_cuaca.text = "Cuaca: " + Cuaca.NAMA[cuaca.pilihan]
+	_simpan()
+
+
 func _pasang_grafik():
+	cuaca.atur_mutu(grafik)
 	dunia.atur_mutu(grafik)
 	hud.t_grafik.text = "Grafik: Tinggi" if grafik else "Grafik: Ringan"
 
@@ -184,6 +200,7 @@ func _simpan():
 	var c = ConfigFile.new()
 	c.set_value("main", "rekor", rekor)
 	c.set_value("main", "grafik", grafik)
+	c.set_value("main", "cuaca", cuaca.pilihan)
 	c.save(BERKAS)
 
 
@@ -269,6 +286,7 @@ func _tambah(jenis, nama, l, z, tinggi = 0.0, tanjak = false):
 	add_child(n)
 	n.position = Vector3(l * LEBAR, tinggi, z)
 	dunia.nyalakan(n, nama)
+	Dunia.bergerak(n)
 	benda.append({"n": n, "jenis": jenis, "tanjak": tanjak, "nama": nama, "hit": 0.0, "h": tinggi, "bunyi": false})
 
 
@@ -403,6 +421,8 @@ func _process(delta):
 	petugas.perbarui(dt, st, x, y)
 	_petugas_menabrak()
 	dunia.perbarui(dt, langkah, jarak)
+	cuaca.perbarui(dt, jarak, laju * (1.9 if turbo > 0.0 else 1.0), lari and mati <= 0.0, grafik)
+	dunia.film.material.set_shader_parameter("tetes", cuaca.hujan)
 	Halang.perbarui(pemain, petugas, benda, dunia.info["awal"] + jarak, grafik)
 	var tenaga = 0.0
 	if terbang > 0.0 and lari and mati <= 0.0:
@@ -484,6 +504,8 @@ func _lari(dt):
 		kaki = k
 		if napak and slide <= 0.0 and sakit <= 0.0 and turbo <= 0.0:
 			suara.main("langkah", randf_range(0.9, 1.1))
+			if y < 0.2:
+				efek.langkah(Vector3(x + (0.1 if k == 0 else -0.1), 0.08, 0.15), laju, cuaca.basah)
 	_periksa(dt, mv)
 	if jarak >= TUJUAN and mati <= 0.0:
 		_selesai(true)
