@@ -1,4 +1,4 @@
-LARI NUSANTARA - PROYEK GODOT 4 (4.3 atau lebih baru)
+LARI INDONESIA - PROYEK GODOT 4 (4.3 atau lebih baru)
 
 MEMBUKA DI HP ANDROID
 1. Pasang "Godot Editor 4" dari Play Store.

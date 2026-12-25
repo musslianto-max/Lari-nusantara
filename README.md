@@ -1,4 +1,4 @@
-# Lari Nusantara (versi stasiun)
+# Lari Indonesia (versi stasiun)
 
 Game lari 3D di stasiun KRL dengan Godot 4.7.2: pindah jalur, lompat, meluncur, lari di atap kereta, jetpack, dan berubah menjadi Gatotkaca.
 

@@ -120,7 +120,7 @@ func siapkan(p):
 	menu.add_theme_constant_override("separation", 22)
 	add_child(menu)
 	var judul = _label(92)
-	judul.text = "LARI\nNUSANTARA"
+	judul.text = "LARI\nINDONESIA"
 	judul.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(judul)
 	var ruang = Control.new()

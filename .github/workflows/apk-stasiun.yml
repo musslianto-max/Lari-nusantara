@@ -53,11 +53,11 @@ jobs:
       - name: Ekspor APK
         run: |
           mkdir -p build
-          godot --headless --path . --export-debug Android build/LariNusantara.apk
-          test -s build/LariNusantara.apk
-          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose build/LariNusantara.apk
+          godot --headless --path . --export-debug Android build/LariIndonesia.apk
+          test -s build/LariIndonesia.apk
+          "$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --verbose build/LariIndonesia.apk
           ls -la build
       - uses: actions/upload-artifact@v4
         with:
-          name: LariNusantara-APK
-          path: build/LariNusantara.apk
+          name: LariIndonesia-APK
+          path: build/LariIndonesia.apk
