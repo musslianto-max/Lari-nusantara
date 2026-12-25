@@ -36,8 +36,18 @@ mesh_lod/lod_change/threshold_pixels=1.0
 mesh_lod/lod_change/threshold_pixels.mobile=3.0
 mesh_lod/lod_change/threshold_pixels.web=3.0
 
+lights_and_shadows/positional_shadow/atlas_size=4096
+lights_and_shadows/positional_shadow/atlas_size.mobile=4096
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality.mobile=2
+limits/opengl/max_lights_per_object=12
+
 [shader_globals]
 
+lampu_nyata={
+"type": "float",
+"value": 1.0
+}
 gi_kuat={
 "type": "float",
 "value": 1.0

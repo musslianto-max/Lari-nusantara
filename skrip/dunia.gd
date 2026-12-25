@@ -3,6 +3,7 @@ extends Node3D
 
 const PUTARAN = 90.0
 const Sendi = preload("res://skrip/sendi.gd")
+const Halang = preload("res://skrip/halang.gd")
 
 # benda permainan diberi pijar tipis supaya tetap terbaca di malam hari
 const PIJAR = {"koin": 0.55, "jetpack": 0.30, "finish": 0.8, "troli": 0.16, "barikade": 0.22, "portal": 0.22}
@@ -21,6 +22,10 @@ var kamera_film: CanvasLayer
 var film: ColorRect
 var laju_film = 0.0
 var surya: DirectionalLight3D
+var lampu_jalan = [[], []]
+var kolam = []
+var sorot = []
+var tinggi_mutu = true
 var kisi: Image
 var mata = 1.0
 var lingkungan: Environment
@@ -37,7 +42,7 @@ func model(nama):
 
 
 func siapkan():
-	kisi = load("res://tekstur/gi_warna.png").get_image()
+	kisi = load("res://tekstur/gi_semua.png").get_image()
 	if kisi.is_compressed():
 		kisi.decompress()
 	_langit()
@@ -113,6 +118,8 @@ func _pasang(nama, x, s, putar, y, jauh):
 # Peron, tanah, dan kabel listrik bawaan diganti: lintas Pasar Turi memakai kereta diesel
 func _rapikan_jalur():
 	for m in jalur.find_children("*", "MeshInstance3D", true, false):
+		# bayangan rel dan bantalan sudah ditangani bayangan sentuh
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var k = m.mesh.get_aabb()
 		var bahan = m.mesh.surface_get_material(0)
 		if bahan != null and bahan.resource_name in ["m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m15"]:
@@ -180,10 +187,67 @@ func _halo(titik, ukuran, warna, kedip = 0.0):
 	return m
 
 
+# Empat lampu jalan terdekat adalah lampu sungguhan dengan bayangan langsung
+func _siapkan_kolam():
+	for i in range(4):
+		var l = SpotLight3D.new()
+		l.rotation.x = -PI / 2.0
+		l.spot_range = 24.0
+		l.spot_angle = 71.0
+		l.spot_angle_attenuation = 0.55
+		l.spot_attenuation = 1.55
+		l.shadow_enabled = true
+		l.shadow_blur = 1.7
+		l.shadow_bias = 0.10
+		l.shadow_normal_bias = 2.4
+		l.light_size = 0.12
+		l.visible = false
+		kota.add_child(l)
+		kolam.append(l)
+
+
+func _lampu_nyata(s):
+	var pakai = [0.0, 0.0, 0.0, 0.0]
+	if tinggi_mutu:
+		for sisi in range(2):
+			var daftar = lampu_jalan[sisi]
+			for i in range(daftar.size()):
+				var q = daftar[i]
+				# rumus pudarnya sama dengan bagian_nyata() di shader, supaya terangnya bersambung
+				var w = 1.0 - smoothstep(14.0, 24.0, absf(q[2] - s - 5.0))
+				var n = sisi * 2 + i % 2
+				if w <= pakai[n]:
+					continue
+				pakai[n] = w
+				var l = kolam[n]
+				l.position = Vector3(q[0], q[1] - 0.05, -q[2])
+				l.light_color = Color(0.905, 0.955, 1.0) if q[3] == 1 else Color(1.0, 0.797, 0.529)
+				l.light_energy = (52.0 if q[3] == 1 else 60.0) * w
+	for i in range(4):
+		kolam[i].visible = pakai[i] > 0.004
+
+
+# Sorot lokomotif: hanya dua yang terdekat yang diberi bayangan, sisanya cahaya saja
+func _atur_sorot():
+	var hidup = []
+	for l in sorot:
+		if is_instance_valid(l) and not l.is_queued_for_deletion():
+			hidup.append(l)
+	sorot = hidup
+	hidup = hidup.filter(func(l): return l.global_position.z < 4.0)
+	hidup.sort_custom(func(a, b): return a.global_position.z > b.global_position.z)
+	for i in range(hidup.size()):
+		hidup[i].shadow_enabled = tinggi_mutu and i < 2
+
+
 func _lampu():
+	_siapkan_kolam()
 	var kuning = []
 	var putih = []
 	for l in info["jalan"]:
+		# lampu di balik peron tidak mencapai rel, cukup dari hasil hitungan
+		if absf(l[0]) < 9.0:
+			lampu_jalan[0 if l[0] < 0.0 else 1].append(l)
 		(putih if l[3] == 1 else kuning).append(Vector3(l[0], l[1], -l[2]))
 	kota.add_child(_halo(kuning, 1.9, Color(1.0, 0.52, 0.17)))
 	if putih.size() > 0:
@@ -215,6 +279,11 @@ func nyalakan(n, nama):
 		l.spot_range = 24.0
 		l.spot_angle = 27.0
 		l.spot_attenuation = 1.1
+		l.shadow_blur = 1.5
+		l.shadow_bias = 0.09
+		l.shadow_normal_bias = 2.0
+		l.light_size = 0.1
+		sorot.append(l)
 	elif nama == "kereta_1" or nama == "kereta_2":
 		# lampu ekor merah
 		n.add_child(_halo([Vector3(-0.9, 1.02, 6.75), Vector3(0.9, 1.02, 6.75)], 0.6, Color(1.0, 0.06, 0.03)))
@@ -267,8 +336,8 @@ const RESEP = {
 
 # Kisi cahaya pantul yang dihitung peta/alat/gi.c, dibaca semua shader
 static func _pasang_gi(b):
-	b.set_shader_parameter("gi_warna", load("res://tekstur/gi_warna.png"))
-	b.set_shader_parameter("gi_arah", load("res://tekstur/gi_arah.png"))
+	b.set_shader_parameter("gi_semua", load("res://tekstur/gi_semua.png"))
+	b.set_shader_parameter("halang", Halang.gambar())
 	b.set_shader_parameter("langit_pantul", load("res://tekstur/langit_pantul.png"))
 
 
@@ -321,7 +390,7 @@ func _bahan_kota(nama):
 		return bahan_nyata("air", "kota_air")
 	if RESEP.has(nama):
 		var r = RESEP[nama]
-		return bahan_nyata(r[0], "kota_" + nama, {"kedalaman": r[1], "logam": r[2], "kusam": r[3], "terang": r[4], "lumut": r[5], "pijar": {"toko": 0.85, "papan": 0.9}.get(nama, 0.0)})
+		return bahan_nyata(r[0], "kota_" + nama, {"kedalaman": r[1], "logam": r[2], "kusam": r[3], "terang": r[4], "lumut": r[5], "pijar": {"toko": 0.85, "papan": 0.9}.get(nama, 0.0), "terima": 1.0 if nama == "kereta" else 2.0})
 	# kepala rel yang terpoles roda
 	var b = StandardMaterial3D.new()
 	b.vertex_color_use_as_albedo = true
@@ -449,6 +518,7 @@ static func poles(n, orang, bersih = false, tipis = false, terang = 0.0):
 				k.set_shader_parameter("pijar", 4.5)
 			elif terang > 0.0:
 				k.set_shader_parameter("pijar", terang)
+				k.set_shader_parameter("terima", 0.0)
 			n.mesh.surface_set_material(i, k)
 	for c in n.get_children():
 		poles(c, orang, bersih, tipis, terang)
@@ -467,6 +537,7 @@ static func _poles_orang(n, i, b):
 			k.set_shader_parameter("normal_peta", b.normal_texture)
 			k.set_shader_parameter("ada_normal", 1.0)
 		_pasang_gi(k)
+		k.set_shader_parameter("terima", 0.0)
 		n.mesh.surface_set_material(i, k)
 		return
 	var serat = 0.0
@@ -474,6 +545,7 @@ static func _poles_orang(n, i, b):
 		serat = 1.0
 	var k = ke_umum(b, 0.0, serat)
 	k.set_shader_parameter("pijar", 0.05)
+	k.set_shader_parameter("terima", 0.0)
 	if b.resource_name == "rompi":
 		# rompi pemantul cahaya
 		k.set_shader_parameter("pijar", 0.30)
@@ -485,6 +557,8 @@ func atur_mutu(tinggi):
 	surya.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	surya.directional_shadow_max_distance = 46.0 if tinggi else 26.0
 	celah.visible = tinggi
+	tinggi_mutu = tinggi
+	RenderingServer.global_shader_parameter_set("lampu_nyata", 1.0 if tinggi else 0.0)
 	kamera_film.visible = tinggi
 
 
@@ -521,13 +595,16 @@ func perbarui(dt, langkah, jarak):
 	# mata menyesuaikan diri: di bawah atap peron sedikit lebih terang, di tempat terbuka turun lagi
 	var px = clampi(int((info["awal"] + jarak + 14.0) / 1.25), 0, 1049)
 	var titik = kisi.get_pixel(px, 49 * 2 + 24)
-	var terang = titik.g * titik.g * 2.0
+	var jalan = kisi.get_pixel(px, 490 * 2 + 49 * 2 + 24)
+	var terang = (titik.g * titik.g + jalan.g * jalan.g) * 2.0
+	_lampu_nyata(info["awal"] + jarak)
 	mata = lerpf(mata, clampf(pow(0.30 / maxf(terang, 0.02), 0.22), 0.95, 1.35), 1.0 - exp(-1.6 * dt))
 	lingkungan.tonemap_exposure = mata
 	lingkungan.sky_rotation.y = -0.62 + waktu * 0.0004
 	var di = info["awal"] + jarak
 	jalur.position.z = fmod(jarak, 12.0)
 	kota.position.z = di
+	_atur_sorot()
 	for o in orang:
 		var n = o["n"]
 		n.position.z += langkah

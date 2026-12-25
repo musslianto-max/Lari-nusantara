@@ -4,7 +4,6 @@ render_mode specular_schlick_ggx;
 uniform sampler2D normal_peta : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 #include "res://shader/gi.gdshaderinc"
-global uniform float geser_dunia;
 varying vec3 letak;
 
 void vertex() {

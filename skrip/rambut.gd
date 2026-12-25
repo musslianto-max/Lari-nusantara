@@ -29,6 +29,7 @@ func siapkan(r):
 	m.roughness = 0.45
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material_override = load("res://skrip/dunia.gd").ke_umum(m, 0.0, 0.5)
+	material_override.set_shader_parameter("terima", 0.0)
 	for h in helai:
 		h["d"] = []
 		h["v"] = []

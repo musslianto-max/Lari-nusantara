@@ -8,7 +8,6 @@ uniform vec4 rona : source_color = vec4(1.0);
 uniform float ada_normal = 0.0;
 
 #include "res://shader/gi.gdshaderinc"
-global uniform float geser_dunia;
 varying vec3 letak;
 
 void vertex() {

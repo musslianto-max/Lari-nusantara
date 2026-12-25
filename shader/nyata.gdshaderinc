@@ -1,6 +1,5 @@
 // Bahan nyata: kaca memantulkan langit, celah gelap, noda, lumut, dan variasi supaya tekstur tidak tampak berulang
 #include "res://shader/gi.gdshaderinc"
-global uniform float geser_dunia;
 uniform sampler2D warna : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_peta : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D bahan : hint_default_white, filter_linear_mipmap, repeat_enable;

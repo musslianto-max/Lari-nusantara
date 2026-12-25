@@ -8,6 +8,7 @@ const Efek = preload("res://skrip/efek.gd")
 const Suara = preload("res://skrip/suara.gd")
 const Hud = preload("res://skrip/hud.gd")
 const Gerak = preload("res://skrip/gerak.gd")
+const Halang = preload("res://skrip/halang.gd")
 
 const TUJUAN = 1000.0
 const PENUH = 300.0
@@ -268,7 +269,7 @@ func _tambah(jenis, nama, l, z, tinggi = 0.0, tanjak = false):
 	add_child(n)
 	n.position = Vector3(l * LEBAR, tinggi, z)
 	dunia.nyalakan(n, nama)
-	benda.append({"n": n, "jenis": jenis, "tanjak": tanjak, "hit": 0.0, "h": tinggi, "bunyi": false})
+	benda.append({"n": n, "jenis": jenis, "tanjak": tanjak, "nama": nama, "hit": 0.0, "h": tinggi, "bunyi": false})
 
 
 func _acak(daftar):
@@ -402,6 +403,7 @@ func _process(delta):
 	petugas.perbarui(dt, st, x, y)
 	_petugas_menabrak()
 	dunia.perbarui(dt, langkah, jarak)
+	Halang.perbarui(pemain, petugas, benda, dunia.info["awal"] + jarak, grafik)
 	var tenaga = 0.0
 	if terbang > 0.0 and lari and mati <= 0.0:
 		tenaga = clampf((7.05 - terbang) * 3.0 + 0.2, 0.0, 1.0)

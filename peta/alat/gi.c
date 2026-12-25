@@ -30,8 +30,9 @@ static int kena(v3 o,v3 d,float*tm,int apa,unsigned*S){v3 iv=V(1/d.x,1/d.y,1/d.z
 static v3 L;static v3 SE={.30f*.55f,.30f*.72f,.30f*1.0f};
 static float*E;typedef struct{float x,y,s,nx,ns,k,r,g,b,rj;}Lp;static Lp*LP;static int nl_=0;static int BN[400][64],BC[400];
 // cahaya langsung dari lampu di titik p; n nol berarti titik kisi (arah dikumpulkan)
+static __thread int PILIH=0; // 0 semua, 1 tanpa lampu jalan, 2 hanya lampu jalan
 static v3 lampu(v3 p,v3 n,int semua,float*bv,float*lb,unsigned*S){v3 o={0,0,0};int b=(int)((p.z+40)/5);if(b<0||b>=400||!BC[b])return o;int N=semua?BC[b]:(BC[b]<3?BC[b]:3);float w=semua?1:BC[b]/(float)N;for(int q=0;q<N;q++){Lp*l=&LP[BN[b][semua?q:(int)(rn(S)*BC[b])%BC[b]]];
-  v3 t=V(l->x+(rn(S)-.5f)*l->rj,l->y,l->s+(rn(S)-.5f)*l->rj);v3 d=sb(t,p);float r2=dt(d,d);if(r2>900)continue;float r=sqrtf(r2);d=mu(d,1/r);float f;if(l->nx==0&&l->ns==0){f=d.y;f=f<=0?0:powf(f,.42f);}else f=.35f+.65f*fmaxf(0,-(d.x*l->nx+d.z*l->ns));if(f<=0)continue;float c=semua?1:dt(d,n);if(c<=0)continue;
+  if(PILIH&&((l->y>6&&fabsf(l->x)<9)!=(PILIH==2)))continue;v3 t=V(l->x+(rn(S)-.5f)*l->rj,l->y,l->s+(rn(S)-.5f)*l->rj);v3 d=sb(t,p);float r2=dt(d,d);if(r2>900)continue;float r=sqrtf(r2);d=mu(d,1/r);float f;if(l->nx==0&&l->ns==0){f=d.y;f=f<=0?0:powf(f,.42f);}else f=.35f+.65f*fmaxf(0,-(d.x*l->nx+d.z*l->ns));if(f<=0)continue;float c=semua?1:dt(d,n);if(c<=0)continue;
   float tm=r-.35f;if(tm>0&&kena(ad(p,mu(d,.01f)),d,&tm,1,S)>=0)continue;float e=l->k*f*c/fmaxf(r2,1.2f)*w*fmaxf(0,1-r2/900);v3 h=V(l->r*e,l->g*e,l->b*e);o=ad(o,h);if(bv){float y=(h.x*.3f+h.y*.6f+h.z*.1f)*.25f;bv[0]+=y*d.x;bv[1]+=y*d.y;bv[2]+=y*d.z;*lb+=y;}}return o;}
 static v3 langit(v3 d){ // d dalam ruang x,y,s ; langit diputar -0.62 rad seperti di game
  float x=d.x,z=-d.z,r=2.522f;float c=cosf(-r),s=sinf(-r);float X=c*x+s*z,Z=-s*x+c*z;float u=atan2f(X,-Z)/6.2831853f+.5f,v=acosf(fmaxf(-1,fminf(1,d.y)))/3.14159265f;int i=(int)(u*256)&255,j=v*127.99f;float*q=SK[j];return V(q[i*3+0]*1.0f,q[i*3+1],q[i*3+2]);}
@@ -40,7 +41,7 @@ int main(){FILE*f=fopen("adegan.bin","rb");fread(&n,4,1,f);P=malloc(n*36);C=mall
  for(int i=0;i<nl_;i++){int a=(int)((LP[i].s-26+40)/5),b=(int)((LP[i].s+26+40)/5);if(a<0)a=0;for(int k=a;k<=b&&k<400;k++)if(BC[k]<64)BN[k][BC[k]++]=i;}f=fopen("langit.bin","rb");fread(SK,4,128*256*3,f);fclose(f);
  I=malloc(n*4);ct=malloc(n*12);B=malloc(sizeof(Nd)*2*n);for(int i=0;i<n;i++){I[i]=i;for(int a=0;a<3;a++)ct[i*3+a]=(P[i*9+a]+P[i*9+3+a]+P[i*9+6+a])/3;}bangun(0,0,n);T=malloc(sizeof(Tr)*n);for(int i=0;i<n;i++){float*p=P+I[i]*9;T[i].a=V(p[0],p[1],p[2]);T[i].e1=sb(V(p[3],p[4],p[5]),T[i].a);T[i].e2=sb(V(p[6],p[7],p[8]),T[i].a);}
  L=nm(V(.24f,.95f,1.0f));
- int NS=1050,NX=49,NY=10,RY=getenv("RY")?atoi(getenv("RY")):144;float*O=calloc((size_t)NS*NX*NY,4*8);double t0=omp_get_wtime();
+ int NS=1050,NX=49,NY=10,RY=getenv("RY")?atoi(getenv("RY")):144;float*O=calloc((size_t)NS*NX*NY,4*8);float*OJ=calloc((size_t)NS*NX*NY,4*8);double t0=omp_get_wtime();
 #pragma omp parallel for schedule(dynamic,2)
  for(int is=0;is<NS;is++)for(int iy=0;iy<NY;iy++)for(int ix=0;ix<NX;ix++){float u=abs(ix-24),x=.95f*u+.065f*u*u;if(ix<24)x=-x;float y=.35f+.55f*iy+.11f*iy*iy,s=-10+is*1.25f;unsigned S=(is*73856093u)^(iy*19349663u)^(ix*83492791u)^0x9e3779b9u;if(!S)S=1;for(int k=0;k<4;k++)rn(&S);
   v3 o0=V(x,y,s);v3 A={0,0,0};float bx=0,by=0,bz=0,lb=0;int bel=0,lgt=0;float off=rn(&S);
@@ -50,6 +51,7 @@ int main(){FILE*f=fopen("adegan.bin","rb");fread(&n,4,1,f);P=malloc(n*36);C=mall
     if(E[I[h]*3]>0){float*e=E+I[h]*3;v3 q=V(e[0],e[1],e[2]);Li=ad(Li,mm(b==0?V(1,1,1):th,q));}Li=ad(Li,mm(th,lampu(o,nn,0,0,0,&S)));float nl=dt(nn,L);if(c[3]<.98f)nl=fabsf(nl)*.6f+.2f;if(nl>0){float ts=500;v3 jl=nm(ad(L,V((rn(&S)-.5f)*.02f,(rn(&S)-.5f)*.02f,(rn(&S)-.5f)*.02f)));if(kena(o,jl,&ts,1,&S)<0)Li=ad(Li,mu(mm(th,SE),nl));}
     if(b==3||th.x+th.y+th.z<.02f)break;d=ucos(nn,&S);}
    A=ad(A,Li);float l=Li.x*.3f+Li.y*.6f+Li.z*.1f;bx+=l*d0.x;by+=l*d0.y;bz+=l*d0.z;lb+=l;}
-  float lv[3]={0,0,0},ll=0;v3 D={0,0,0};for(int q=0;q<6;q++)D=ad(D,lampu(o0,V(0,0,0),1,lv,&ll,&S));A=ad(A,mu(D,.25f*RY/6.f));bx+=lv[0]*RY/6.f;by+=lv[1]*RY/6.f;bz+=lv[2]*RY/6.f;lb+=ll*RY/6.f;
+  float jv[3]={0,0,0},jl=0;v3 JD={0,0,0};PILIH=2;for(int q=0;q<6;q++)JD=ad(JD,lampu(o0,V(0,0,0),1,jv,&jl,&S));{float*jw=OJ+((size_t)iy*NX+ix)*NS*8+is*8;jw[0]=JD.x*.25f/6;jw[1]=JD.y*.25f/6;jw[2]=JD.z*.25f/6;jw[3]=1;jw[4]=jv[0]/(jl+1e-6f);jw[5]=jv[1]/(jl+1e-6f);jw[6]=jv[2]/(jl+1e-6f);}
+  float lv[3]={0,0,0},ll=0;v3 D={0,0,0};PILIH=1;for(int q=0;q<6;q++)D=ad(D,lampu(o0,V(0,0,0),1,lv,&ll,&S));A=ad(A,mu(D,.25f*RY/6.f));PILIH=0;bx+=lv[0]*RY/6.f;by+=lv[1]*RY/6.f;bz+=lv[2]*RY/6.f;lb+=ll*RY/6.f;
   float*w=O+((size_t)iy*NX+ix)*NS*8+is*8;w[0]=A.x/RY;w[1]=A.y/RY;w[2]=A.z/RY;w[3]=lgt/(RY*.5f);w[4]=bx/(lb+1e-6f);w[5]=by/(lb+1e-6f);w[6]=bz/(lb+1e-6f);w[7]=bel>RY*.16f?0:1;}
- fprintf(stderr,"%d segitiga, %.0f detik\n",n,omp_get_wtime()-t0);f=fopen("gi.bin","wb");fwrite(O,32,(size_t)NS*NX*NY,f);fclose(f);}
+ fprintf(stderr,"%d segitiga, %.0f detik\n",n,omp_get_wtime()-t0);f=fopen("gi.bin","wb");fwrite(O,32,(size_t)NS*NX*NY,f);fclose(f);for(size_t i=0;i<(size_t)NS*NX*NY;i++)OJ[i*8+7]=O[i*8+7];f=fopen("gi_jalan.bin","wb");fwrite(OJ,32,(size_t)NS*NX*NY,f);fclose(f);}

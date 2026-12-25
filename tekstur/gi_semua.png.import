@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cov3ttn3jvye7"
-path="res://.godot/imported/gi_arah.png-796ac93a94f8f6b0c8e76d94391131f6.ctex"
+uid="uid://cupe0eb6dqlfd"
+path="res://.godot/imported/gi_semua.png-0290182ce5cc8c4959d606578934baf3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://tekstur/gi_arah.png"
-dest_files=["res://.godot/imported/gi_arah.png-796ac93a94f8f6b0c8e76d94391131f6.ctex"]
+source_file="res://tekstur/gi_semua.png"
+dest_files=["res://.godot/imported/gi_semua.png-0290182ce5cc8c4959d606578934baf3.ctex"]
 
 [params]
 

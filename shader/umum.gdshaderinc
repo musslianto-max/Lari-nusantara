@@ -1,6 +1,5 @@
 // Benda umum: pakaian, tiang, papan, koin, dan lainnya, dengan cahaya pantul seluruh rute
 #include "res://shader/gi.gdshaderinc"
-global uniform float geser_dunia;
 uniform sampler2D warna : source_color, hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D normal_peta : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;

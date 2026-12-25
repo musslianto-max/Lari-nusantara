@@ -4,7 +4,6 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 uniform sampler2D warna : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D derau : filter_linear_mipmap, repeat_enable;
 uniform float potong = 0.34;
-global uniform float geser_dunia;
 #include "res://shader/gi.gdshaderinc"
 varying vec3 beda;
 varying vec3 letak;

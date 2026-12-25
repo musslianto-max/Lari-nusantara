@@ -33,6 +33,10 @@ func siapkan():
 	l.light_energy = 3.2
 	l.spot_range = 15.0
 	l.spot_angle = 19.0
+	l.shadow_enabled = true
+	l.shadow_blur = 1.4
+	l.shadow_bias = 0.08
+	l.shadow_normal_bias = 2.0
 
 
 func ulang():
