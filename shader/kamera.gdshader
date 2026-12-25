@@ -34,6 +34,6 @@ void fragment() {
 	vec2 g = uv - 0.5;
 	c *= 1.0 - 0.22 * smoothstep(0.14, 0.62, dot(g, g));
 	float butir = fract(sin(dot(FRAGCOORD.xy + fract(TIME) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-	c += butir * 0.022 * (1.0 - l * 0.6);
+	c += butir * 0.028 * (1.0 - l * 0.6);
 	COLOR = vec4(mix(textureLod(layar, uv, 0.0).rgb, c, kuat), 1.0);
 }

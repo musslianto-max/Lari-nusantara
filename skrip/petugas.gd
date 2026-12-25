@@ -24,6 +24,15 @@ func siapkan():
 	betis = rangka["tapakL"].asal.length()
 	scale = Vector3(1.06, 1.06, 1.06)
 	visible = false
+	# senter petugas
+	var l = SpotLight3D.new()
+	add_child(l)
+	l.position = Vector3(0.25, 1.35, -0.45)
+	l.rotation.x = -0.24
+	l.light_color = Color(0.86, 0.93, 1.0)
+	l.light_energy = 3.2
+	l.spot_range = 15.0
+	l.spot_angle = 19.0
 
 
 func ulang():

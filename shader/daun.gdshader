@@ -32,7 +32,7 @@ void fragment() {
 	}
 	ROUGHNESS = 0.58;
 	SPECULAR = 0.30;
-	BACKLIGHT = c.rgb * vec3(0.55, 0.75, 0.16) * COLOR.g;
+	BACKLIGHT = c.rgb * vec3(0.40, 0.55, 0.20) * COLOR.g;
 	vec3 n = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	vec4 gi = cahaya_pantul(letak, normalize(n * 0.5 + vec3(0.0, 0.5, 0.0)));
 	EMISSION = ALBEDO * gi.rgb * clamp(COLOR.r * 1.1, 0.25, 1.0) * 1.1;

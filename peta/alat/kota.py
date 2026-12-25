@@ -1,5 +1,5 @@
 # Membangun kota 3D dari denah OpenStreetMap sepanjang rel Pasar Turi
-import json,math,struct,sys
+import json,math,struct,sys,zlib
 import numpy as np
 sys.path.insert(0,'/home/claude/peta')
 from rute import D,xy,bangun_rute
@@ -14,9 +14,11 @@ def proj(P):
     e,s,d,i=b;return s,(e if d>0 else -e),i
 def pp(P):s,d,_=proj(P);return np.array([d,s])          # x kanan, s maju
 # ------------------------------------------------ penampung jaring
-M={}
+M={};ALFA=None;PORCH=[]
 def quad(m,p,n,uv,c,ch=None):
-    s=sum(q[2] for q in p)/len(p);k=(ch if ch is not None else int(np.clip(s,AWAL,AKHIR-1)//POT),m);g=M.setdefault(k,[[],[],[],[],[]]);b=len(g[0])
+    s=sum(q[2] for q in p)/len(p);k=(ch if ch is not None else int(np.clip(s,AWAL,AKHIR-1)//POT),m);g=M.setdefault(k,[[],[],[],[],[],[]]);b=len(g[0])
+    # saluran alfa: jendela menyala (fasad) atau benda berpijar (warna)
+    al=ALFA if ALFA is not None else (((int(abs(p[0][0])*37)*73856093^int(abs(p[0][2])*41)*19349663^int(p[0][1]*7+9)*83492791)>>3)%1000)/1000*.94 if m=='fasad' else 1.;g[5]+=[al]*len(p)
     c=[c]*len(p) if not isinstance(c[0],(tuple,list,np.ndarray)) else c
     for q,t,w in zip(p,uv,c):g[0].append((q[0],q[1],-q[2]));g[1].append((n[0],n[1],-n[2]));g[2].append(t);g[3].append(w)
     f=[(0,1,2),(0,2,3)] if len(p)==4 else [(0,1,2)]
@@ -73,7 +75,7 @@ def terlihat(p,n):
         if n[0]*(0-p[0])+n[1]*(p[1]-ds-p[1])>0:return True
     return False
 def bangunan(P,t,luar=None):
-    global nb
+    global nb,ALFA
     s,d,i=proj(P.mean(0));
     if not(AWAL-5<s<AKHIR) or abs(d)>175:return
     u=U[i];kan=np.array([u[1],-u[0]]);pus=P.mean(0);Q=np.array([[(p-pus)@kan+d,(p-pus)@u+s] for p in P])
@@ -144,6 +146,9 @@ def bangunan(P,t,luar=None):
                 o=.25 if not muka else .7;P4=[a,e,e+n*o,a+n*o]
                 for yy,ny in((y0+.06,1),(y0-.08,-1)):quad('dak',[(p[0],yy,p[1]) for p in P4],(0,ny,0),[(p[0]/4,p[1]/4) for p in P4],W1,ch)
                 quad('dak',[(P4[3][0],y0-.08,P4[3][1]),(P4[2][0],y0-.08,P4[2][1]),(P4[2][0],y0+.06,P4[2][1]),(P4[3][0],y0+.06,P4[3][1])],(n[0],0,n[1]),[(0,0),(L/4,0),(L/4,.04),(0,.04)],W1,ch)
+        if muka and jau<62 and L>2.2 and (zlib.crc32(b'%d,%d'%(t.get('_id',0),j))%100)<62:
+            q_=(a+e)/2+n*.32;PORCH.append((round(float(q_[0]),2),2.45,round(float(q_[1]),2),round(float(n[0]),2),round(float(n[1]),2)))
+            ALFA=.0;kotak(q_[0]-.09,q_[0]+.09,2.42,2.56,q_[1]-.09,q_[1]+.09,(1,.80,.50),alas=True,ch=ch);ALFA=None
         # kanopi seng & papan toko di depan
         if muka and jau<48 and L>2.5 and J in('rumah','ruko') and g.random()<.75:
             o=g.uniform(1.0,1.7);y=2.75;P4=[(a[0],y,a[1]),(e[0],y,e[1]),(e[0]+n[0]*o,y-.4,e[1]+n[1]*o),(a[0]+n[0]*o,y-.4,a[1]+n[1]*o)];mt=['seng','asbes','genteng'][g.integers(3)]
@@ -304,7 +309,7 @@ for s in sk:
         x=sg*5.4;z=s+sg*3.9;kotak(x-.3,x+.3,0,1.2,z-.3,z+.3,(.85,.65,.08))
         for i in range(8):
             c=(.80,.10,.08) if i%2 else(.92,.92,.90);y=1.2+i*.62;kotak(x-.06,x+.06,y,y+.62,z-.06,z+.06,c)
-        batang((x+sg*.7,0,z),(x+sg*.7,3.4,z),.06,(.85,.85,.83));kotak(x+sg*.7-.35,x+sg*.7+.35,2.5,2.8,z-.1,z+.05,(.1,.1,.1));tabung(x+sg*.7-.2,z-.12,2.58,2.7,.09,(.9,.1,.05),8);tabung(x+sg*.7+.2,z-.12,2.58,2.7,.09,(.9,.1,.05),8)
+        batang((x+sg*.7,0,z),(x+sg*.7,3.4,z),.06,(.85,.85,.83));kotak(x+sg*.7-.35,x+sg*.7+.35,2.5,2.8,z-.1,z+.05,(.1,.1,.1));ALFA=.3;tabung(x+sg*.7-.2,z-.12,2.58,2.7,.09,(.9,.1,.05),8);ALFA=.6;tabung(x+sg*.7+.2,z-.12,2.58,2.7,.09,(.9,.1,.05),8);ALFA=None
         for tt in(-1,1):batang((x+sg*.7-.5,3.3-.3*tt,z-.08),(x+sg*.7+.5,3.3+.3*tt,z-.08),.06,(.85,.12,.1))
 # ------------------------------------------------ pagar, tiang listrik, kabel
 tp=np.array(tapak);bs=lambda x,s,m=.4:bool(((tp[:,0]-m<x)&(tp[:,1]+m>x)&(tp[:,2]-m<s)&(tp[:,3]+m>s)).any())
@@ -354,6 +359,15 @@ for P in MK:
             for e in(-.72,.72):
                 t=h+R.uniform(.35,.7);kotak(a-.17,a+.17,h-.1,t,z+e-.05,z+e+.05,tuple(np.array(c)*R.uniform(.8,1.05)))
 print(km,'makam')
+# ------------------------------------------------ lampu jalan di tiang listrik
+JALAN=[]
+for i,(sg,x,s) in enumerate(tiang):
+    if s<8:continue
+    xl=x-sg*1.7;w=1 if (i//3)%4==1 else 0
+    batang((x,6.7,s),(xl,7.05,s),.045,(.45,.46,.48));kotak(min(xl,xl+sg*.5),max(xl,xl+sg*.5),7.0,7.1,s-.13,s+.13,(.35,.36,.38))
+    ALFA=0.;kotak(min(xl+sg*.04,xl+sg*.44),max(xl+sg*.04,xl+sg*.44),6.96,7.0,s-.1,s+.1,(.86,.93,1) if w else (1,.66,.30),alas=True);ALFA=None
+    JALAN.append((round(float(xl+sg*.24),2),6.93,round(float(s),2),w))
+print(len(JALAN),'lampu jalan',len(PORCH),'lampu teras')
 # ------------------------------------------------ benda yang dipasang Godot: pohon, kereta parkir
 poh=[];n=0
 while len(poh)<210 and n<16000:
@@ -370,7 +384,7 @@ for P in sorted(TR,key=lambda p:-len(p)):
             v=P[j+1]-P[j-1];x=P[j]
             if all(math.hypot((x[0]-q[0])*2.8,x[1]-q[1])>13.6 or abs(x[0]-q[0])>3.4 for q in par) and not bs(x[0],x[1],0):par.append((round(float(x[0]),2),round(float(x[1]),2),round(math.atan2(v[0],v[1]),3)))
         s+=13.8
-json.dump({"sumber":"Peta (c) OpenStreetMap contributors, ODbL","awal":S0,"kiri":KIRI,"kanan":KANAN,"silang":sk,"pohon":poh,"parkir":par},open('/home/claude/gd/model/kota.json','w'))
+json.dump({"sumber":"Peta (c) OpenStreetMap contributors, ODbL","awal":S0,"kiri":KIRI,"kanan":KANAN,"silang":sk,"pohon":poh,"parkir":par,"jalan":JALAN,"teras":PORCH},open('/home/claude/gd/model/kota.json','w'))
 print(len(poh),'pohon',len(par),'kereta parkir')
 # ------------------------------------------------ tulis GLB
 bf=bytearray();J={'asset':{'version':'2.0','generator':'peta/kota.py; data (c) OpenStreetMap contributors ODbL'},'scene':0,'scenes':[{'nodes':[]}],'nodes':[],'meshes':[],'materials':[],'accessors':[],'bufferViews':[],'buffers':[]};MT={}
@@ -386,7 +400,7 @@ for c in sorted({k[0] for k in M}):
     for (cc,m),g in sorted(M.items()):
         if cc!=c:continue
         if m not in MT:MT[m]=len(MT);J['materials'].append({'name':m,'pbrMetallicRoughness':{'metallicFactor':0,'roughnessFactor':.9}})
-        P=np.array(g[0],'f4')-np.array([0,0,z0],'f4');N=np.array(g[1],'f4');N/=np.linalg.norm(N,axis=1)[:,None];K=np.array(g[3]);K=np.c_[np.clip(K,0,1)*255,np.full(len(K),255)].round().astype('u1');I=np.array(g[4],'u4');tri+=len(I)//3
+        P=np.array(g[0],'f4')-np.array([0,0,z0],'f4');N=np.array(g[1],'f4');N/=np.linalg.norm(N,axis=1)[:,None];K=np.array(g[3]);K=np.c_[np.clip(K,0,1)*255,np.array(g[5])*255].round().astype('u1');I=np.array(g[4],'u4');tri+=len(I)//3
         pr.append({'attributes':{'POSITION':acc(P,'VEC3',5126,34962,True),'NORMAL':acc(N.astype('f4'),'VEC3',5126,34962),'TEXCOORD_0':acc(np.array(g[2],'f4'),'VEC2',5126,34962),'COLOR_0':acc(K,'VEC4',5121,34962,nz=True)},'indices':acc(I,'SCALAR',5125,34963),'material':MT[m]})
     J['meshes'].append({'name':f'petak{c}','primitives':pr});J['nodes'].append({'name':f'petak{c}','mesh':len(J['meshes'])-1,'translation':[0,0,z0]});J['scenes'][0]['nodes'].append(len(J['nodes'])-1)
 while len(bf)%4:bf.append(0)

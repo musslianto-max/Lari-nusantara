@@ -52,7 +52,7 @@ func _partikel(jumlah, umur, m, ukuran, sekali = false):
 
 
 func siapkan():
-	asap = _partikel(70, 0.7, bahan("asap", Color(0.8, 0.8, 0.82, 0.32), false), 1.0)
+	asap = _partikel(70, 0.7, bahan("asap", Color(0.30, 0.27, 0.27, 0.30), false), 1.0)
 	asap.direction = Vector3(0, -0.25, 1)
 	asap.spread = 8.0
 	asap.initial_velocity_min = 9.0
@@ -65,7 +65,7 @@ func siapkan():
 	bara.spread = 14.0
 	bara.initial_velocity_min = 8.0
 	bara.initial_velocity_max = 16.0
-	debu = _partikel(36, 0.5, bahan("asap", Color(0.75, 0.68, 0.56, 0.45), false), 0.7)
+	debu = _partikel(36, 0.5, bahan("asap", Color(0.17, 0.15, 0.13, 0.45), false), 0.7)
 	debu.direction = Vector3(0, 0.3, 1)
 	debu.spread = 40.0
 	debu.initial_velocity_min = 2.0

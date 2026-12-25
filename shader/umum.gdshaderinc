@@ -12,6 +12,7 @@ uniform float kedalaman = 1.0;
 uniform float titik = 0.0;
 uniform float noda = 0.0;
 uniform float serat = 0.0;
+uniform float pijar = 0.0;
 varying vec3 letak;
 varying vec3 dekat;
 varying vec3 sisi;
@@ -54,6 +55,8 @@ void fragment() {
 	// serat kain menangkap cahaya di tepi
 	float t = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 3.0);
 	EMISSION += a * gi.rgb * t * serat * 0.8;
-	vec3 pantul = pantulan_langit(arah_pantul(nd, VIEW, INV_VIEW_MATRIX), k) * mix(0.3, 1.0, gi.a);
+	vec3 ar = arah_pantul(nd, VIEW, INV_VIEW_MATRIX);
+	vec3 pantul = pantulan_langit(ar, k) * mix(0.3, 1.0, gi.a) + kilap_lampu(letak, ar, k);
 	EMISSION += pantul * mix(vec3((0.04 + 0.4 * t) * (1.0 - k) * (1.0 - k)), a * mix(0.6, 1.0, t), logam);
+	EMISSION += a * pijar;
 }

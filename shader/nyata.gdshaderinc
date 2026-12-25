@@ -11,6 +11,7 @@ uniform float logam = 0.0;
 uniform float kusam = 1.0;
 uniform float terang = 1.0;
 uniform float lumut = 0.0;
+uniform float pijar = 0.0;
 varying vec3 letak;
 varying vec3 arah;
 
@@ -90,8 +91,41 @@ void fragment() {
 	SPECULAR *= buka;
 	// pantulan menguat pada sudut landai
 	float f = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 4.0);
-	vec3 pantul = pantulan_langit(arah_pantul(nd, VIEW, INV_VIEW_MATRIX), ROUGHNESS * (1.0 - kaca)) * buka;
+	vec3 ar = arah_pantul(nd, VIEW, INV_VIEW_MATRIX);
+	vec3 pantul = pantulan_langit(ar, ROUGHNESS * (1.0 - kaca)) * buka + kilap_lampu(letak, ar, mix(ROUGHNESS, 0.15, kaca));
 	EMISSION += pantul * mix(0.04 + 0.5 * f, 1.0, logam) * mix(vec3(1.0), ALBEDO, logam) * (1.0 - ROUGHNESS) * (1.0 - ROUGHNESS) * (1.0 - kaca);
 	EMISSION = mix(EMISSION, dasar * 0.35 * gi.rgb + pantul * vec3(0.88, 0.96, 1.0) * (0.30 + 0.68 * f), kaca);
 	ALBEDO = mix(ALBEDO, vec3(0.02), kaca);
+	EMISSION += c.rgb * cat * pijar;
+#ifdef DINDING
+	// jendela: sebagian padam, sebagian lampu kuning, sedikit cahaya televisi
+	float nyala = step(0.42, COLOR.a) * step(COLOR.a, 0.95);
+	vec3 rona_lampu = COLOR.a < 0.80 ? mix(vec3(1.0, 0.50, 0.18), vec3(1.0, 0.72, 0.42), fract(COLOR.a * 23.0)) : vec3(0.45, 0.66, 1.0) * (0.8 + 0.2 * sin(TIME * 7.0 + COLOR.a * 400.0));
+	float dalam = 0.55 + 1.5 * dot(c.rgb, vec3(0.33)) + 0.35 * smoothstep(0.0, 1.0, d2.r);
+	EMISSION += kaca * nyala * rona_lampu * dalam * mix(0.75, 1.6, fract(COLOR.a * 57.0));
+#endif
+#ifdef WARNA
+	// alfa 0: lampu menyala; 0,3 dan 0,6: lampu palang yang berkedip bergantian
+	float al = COLOR.a;
+	if (al < 0.15) {
+		EMISSION = COLOR.rgb * 5.0;
+	} else if (al < 0.8) {
+		EMISSION = COLOR.rgb * (step(0.5, fract(TIME * 0.8 + (al < 0.45 ? 0.0 : 0.5))) * 5.0 + 0.05);
+	}
+#endif
+#ifdef KERETA
+	EMISSION += c.rgb * cat * vec3(0.17, 0.18, 0.21) * (1.0 - kaca);
+	// lampu depan lokomotif, lampu belakang, dan kabin penumpang yang terang
+	vec2 q = UV * 2048.0;
+	float t = dot(c.rgb, vec3(0.33));
+	if (q.x < 512.0 && q.y < 440.0 && t > 0.45 && ((q.y < 66.0 && q.x > 204.0 && q.x < 308.0) || (q.y > 388.0 && q.y < 428.0 && (q.x < 74.0 || q.x > 404.0)))) {
+		EMISSION += vec3(1.0, 0.90, 0.70) * 7.0;
+	}
+	if (q.x < 1024.0 && q.y > 390.0 && q.y < 440.0 && c.r > 0.16 && c.r > 2.6 * c.g) {
+		EMISSION += vec3(1.0, 0.05, 0.02) * 2.2;
+	}
+	if (kaca > 0.5 && ((q.y > 896.0 && q.y < 1280.0) || (q.y < 512.0 && q.x > 512.0 && q.x < 1024.0))) {
+		EMISSION += vec3(1.0, 0.80, 0.52) * (0.7 + 0.5 * d2.g) * mix(0.5, 1.0, smoothstep(980.0, 1060.0, q.y));
+	}
+#endif
 }

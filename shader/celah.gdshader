@@ -3,7 +3,7 @@ render_mode unshaded, blend_mix, depth_test_disabled, depth_draw_never, cull_dis
 // Bayangan celah dan bayangan sentuh, dihitung dari kedalaman layar
 uniform sampler2D dalam : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float kuat = 0.72;
-uniform vec3 matahari = vec3(-0.52, 0.76, 0.39);
+uniform vec3 matahari = vec3(0.17, 0.68, -0.71);
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);

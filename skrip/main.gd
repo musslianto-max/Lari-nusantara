@@ -267,6 +267,7 @@ func _tambah(jenis, nama, l, z, tinggi = 0.0, tanjak = false):
 	var n = dunia.model(nama)
 	add_child(n)
 	n.position = Vector3(l * LEBAR, tinggi, z)
+	dunia.nyalakan(n, nama)
 	benda.append({"n": n, "jenis": jenis, "tanjak": tanjak, "hit": 0.0, "h": tinggi, "bunyi": false})
 
 

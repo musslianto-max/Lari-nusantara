@@ -25,8 +25,10 @@ vec4 cahaya_pantul(vec3 p, vec3 n) {
 	vec3 e = w.rgb * 2.0 * arah_cahaya;
 	// tanggapan film: tempat teduh diangkat lebih banyak daripada tempat terang
 	float lum = dot(e, vec3(0.3, 0.6, 0.1));
-	e = mix(e, vec3(lum) * vec3(1.05, 1.0, 0.93), 0.30);
-	e *= 1.34 * pow(lum + 0.012, -0.30);
+	e = mix(e, vec3(lum) * vec3(1.0, 1.0, 1.0), 0.08);
+	e *= 1.30 * pow(lum + 0.010, -0.26);
+	// sisa cahaya langit malam: mata yang sudah terbiasa gelap masih melihat bentuk
+	e += vec3(0.075, 0.092, 0.135) * (0.35 + 0.65 * w.a) * (0.75 + 0.25 * n.y);
 	return vec4(e * gi_kuat, w.a);
 }
 
@@ -38,13 +40,27 @@ vec3 normal_dunia(vec3 peta, float kuat, vec3 t, vec3 b, vec3 n, mat4 balik) {
 
 // Pantulan langit ke arah pantul a (ruang dunia); kasar mengaburkan
 vec3 pantulan_langit(vec3 a, float kasar) {
-	vec3 d = vec3(0.8139 * a.x + 0.5810 * a.z, a.y, -0.5810 * a.x + 0.8139 * a.z);
+	vec3 d = vec3(-0.8141 * a.x - 0.5807 * a.z, a.y, 0.5807 * a.x - 0.8141 * a.z);
 	vec2 uv = vec2(atan(d.x, -d.z) * 0.1591549 + 0.5, acos(clamp(d.y, -1.0, 1.0)) * 0.3183099);
 	vec3 c = textureLod(langit_pantul, uv, kasar * 7.0).rgb;
 	// di bawah cakrawala: tanah dan bangunan
-	return mix(vec3(0.16, 0.15, 0.13), c, smoothstep(-0.06, 0.10, a.y)) * 1.12;
+	return mix(vec3(0.012, 0.010, 0.009), c, smoothstep(-0.06, 0.10, a.y)) * 1.12;
 }
 
 vec3 arah_pantul(vec3 n_dunia, vec3 lihat, mat4 balik) {
 	return reflect(-normalize((balik * vec4(lihat, 0.0)).xyz), n_dunia);
+}
+
+// Kilap lampu: arah cahaya utama di kisi dipakai sebagai sumber sorot
+vec3 kilap_lampu(vec3 p, vec3 r, float kasar) {
+	float ax = abs(p.x);
+	float ix = clamp(24.0 + sign(p.x) * (-0.95 + sqrt(0.9025 + 0.26 * ax)) / 0.13, 0.0, 48.0);
+	float l = floor(clamp((-0.55 + sqrt(0.3025 + 0.44 * max(0.0, p.y + 0.1))) / 0.22 + 0.5, 0.0, 9.0));
+	vec2 a = vec2((clamp((-p.z + 10.0) / 1.25, 0.0, 1049.0) + 0.5) / 1050.0, (l * 49.0 + ix + 0.5) / 490.0);
+	vec4 w = textureLod(gi_warna, a, 0.0);
+	vec3 d = textureLod(gi_arah, a, 0.0).rgb * 2.0 - 1.0;
+	d.z = -d.z;
+	float k = length(d);
+	float tajam = mix(90.0, 4.0, sqrt(kasar));
+	return w.rgb * w.rgb * 2.0 * k * pow(max(dot(d / max(k, 0.001), r), 0.0), tajam) * tajam * 0.06;
 }
