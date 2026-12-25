@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/kota_kereta_n.png-baf315d64560a89721a7853db9a
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.72
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

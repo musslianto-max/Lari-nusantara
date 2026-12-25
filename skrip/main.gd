@@ -59,6 +59,7 @@ var kaki = 0
 var runtut = 0
 var koin_akhir = -9.0
 var rekor = 0
+var grafik = true
 var sentuh = Vector2.ZERO
 var terpakai = true
 
@@ -96,6 +97,8 @@ func _ready():
 	var c = ConfigFile.new()
 	if c.load(BERKAS) == OK:
 		rekor = int(c.get_value("main", "rekor", 0))
+		grafik = bool(c.get_value("main", "grafik", true))
+	_pasang_grafik()
 
 
 func mulai():
@@ -163,6 +166,24 @@ func tombol_suara():
 func tombol_musik():
 	suara.musik_nyala = not suara.musik_nyala
 	hud.t_musik.text = "Musik: Nyala" if suara.musik_nyala else "Musik: Mati"
+
+
+func tombol_grafik():
+	grafik = not grafik
+	_pasang_grafik()
+	_simpan()
+
+
+func _pasang_grafik():
+	dunia.atur_mutu(grafik)
+	hud.t_grafik.text = "Grafik: Tinggi" if grafik else "Grafik: Ringan"
+
+
+func _simpan():
+	var c = ConfigFile.new()
+	c.set_value("main", "rekor", rekor)
+	c.set_value("main", "grafik", grafik)
+	c.save(BERKAS)
 
 
 func pakai_turbo():
@@ -347,9 +368,7 @@ func _selesai(berhasil):
 	var d = int(minf(jarak, TUJUAN))
 	if d > rekor:
 		rekor = d
-		var c = ConfigFile.new()
-		c.set_value("main", "rekor", rekor)
-		c.save(BERKAS)
+		_simpan()
 	if berhasil:
 		suara.main("menang")
 		hud.tampil_menu("FINISH! Kamu menang!\n1.000 m, %d koin, sisa nyawa %d" % [koin, nyawa], "Main lagi")

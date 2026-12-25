@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/kota_rel.png-e95f0f79a146bcb166420e0372120d5f
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.72
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

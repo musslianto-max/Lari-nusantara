@@ -17,7 +17,7 @@ dest_files=["res://.godot/imported/kota_genteng.png-6de31970cf37aa55ae3fa8b634f3
 
 compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.72
+compress/lossy_quality=0.75
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

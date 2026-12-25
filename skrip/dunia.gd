@@ -13,6 +13,11 @@ var pohon = []
 var pejalan = []
 var waktu = 0.0
 var cache = {}
+var celah: MeshInstance3D
+var kamera_film: CanvasLayer
+var film: ColorRect
+var laju_film = 0.0
+var lingkungan: Environment
 
 
 func model(nama):
@@ -27,6 +32,7 @@ func model(nama):
 
 func siapkan():
 	_langit()
+	_efek_layar()
 	info = JSON.parse_string(FileAccess.get_file_as_string("res://model/kota.json"))
 	jalur = model("jalur")
 	add_child(jalur)
@@ -103,6 +109,18 @@ func _rapikan_jalur():
 			m.visible = false
 		elif k.size.x < 0.05 and k.size.y < 0.05:
 			m.visible = false
+		elif bahan != null and bahan.resource_name == "m0":
+			m.material_override = bahan_nyata("kerikil", "nyata_kerikil", {"ukuran": 0.44, "kedalaman": 1.7, "terang": 0.60})
+		elif bahan != null and bahan.resource_name == "m12":
+			m.material_override = bahan_nyata("beton", "nyata_beton", {"ukuran": 0.7, "kedalaman": 1.2, "terang": 1.0})
+		elif bahan != null and bahan.resource_name == "m13":
+			bahan.albedo_color = Color(0.20, 0.125, 0.085)
+			bahan.metallic = 0.1
+			bahan.roughness = 0.85
+		elif bahan != null and bahan.resource_name == "m14":
+			bahan.albedo_color = Color(0.62, 0.62, 0.61)
+			bahan.metallic = 0.92
+			bahan.roughness = 0.27
 
 
 func _papan_arah(n):
@@ -133,6 +151,7 @@ func _cakrawala():
 	b.albedo_texture = load("res://tekstur/kota_cakrawala.png")
 	b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	b.disable_fog = true
+	b.albedo_color = Color(1.0, 1.0, 1.0, 0.55)
 	b.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for i in range(3):
 		var m = MeshInstance3D.new()
@@ -147,41 +166,55 @@ func _cakrawala():
 		m.rotation.y = -a
 
 
+# nama bahan: [shader, kedalaman normal, logam, kusam, terang, lumut]
+const RESEP = {
+	"fasad": ["dinding", 1.0, 0.0, 1.0, 1.0, 0.0],
+	"batako": ["dinding", 1.2, 0.0, 1.0, 0.9, 0.0],
+	"toko": ["benda", 0.0, 0.0, 0.7, 1.0, 0.0],
+	"papan": ["benda", 0.0, 0.0, 0.5, 1.0, 0.0],
+	"genteng": ["benda", 1.2, 0.0, 1.0, 0.82, 0.8],
+	"seng": ["benda", 1.0, 0.35, 1.0, 0.9, 0.15],
+	"asbes": ["benda", 1.0, 0.0, 1.0, 0.85, 0.7],
+	"dak": ["tanah", 1.0, 0.0, 1.0, 0.9, 0.5],
+	"aspal": ["tanah", 1.0, 0.0, 1.0, 0.95, 0.0],
+	"tanah": ["tanah", 1.3, 0.0, 1.0, 0.92, 0.0],
+	"paving": ["tanah", 1.2, 0.0, 1.0, 0.9, 0.35],
+	"rel": ["benda", 1.2, 0.0, 1.0, 0.66, 0.0],
+	"ubin": ["benda", 0.7, 0.0, 1.0, 0.9, 0.0],
+	"kereta": ["benda", 0.8, 0.0, 1.0, 0.92, 0.0],
+	"kulitkayu": ["benda", 1.4, 0.0, 1.0, 0.9, 0.3],
+	"warna": ["benda", 0.0, 0.0, 0.62, 1.0, 0.0],
+}
+
+
+static func bahan_nyata(jenis, gambar, isi = {}):
+	var b = ShaderMaterial.new()
+	b.shader = load("res://shader/" + jenis + ".gdshader")
+	b.set_shader_parameter("derau", load("res://tekstur/nyata_derau.png"))
+	b.set_shader_parameter("bahan", load("res://tekstur/nyata_polos.png"))
+	for akhir in [["", "warna"], ["_n", "normal_peta"], ["_m", "bahan"]]:
+		var t = "res://tekstur/" + gambar + akhir[0] + ".png"
+		if ResourceLoader.exists(t):
+			b.set_shader_parameter(akhir[1], load(t))
+	for k in isi:
+		b.set_shader_parameter(k, isi[k])
+	return b
+
+
 func _bahan_kota(nama):
+	if nama.begins_with("daun"):
+		return bahan_nyata("daun", "kota_" + nama)
+	if nama == "air":
+		return bahan_nyata("air", "kota_air")
+	if RESEP.has(nama):
+		var r = RESEP[nama]
+		return bahan_nyata(r[0], "kota_" + nama, {"kedalaman": r[1], "logam": r[2], "kusam": r[3], "terang": r[4], "lumut": r[5]})
+	# kepala rel yang terpoles roda
 	var b = StandardMaterial3D.new()
 	b.vertex_color_use_as_albedo = true
 	b.vertex_color_is_srgb = true
-	b.roughness = 0.9
-	b.metallic_specular = 0.35
-	b.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var t = "res://tekstur/kota_" + nama + ".png"
-	if ResourceLoader.exists(t):
-		b.albedo_texture = load(t)
-	t = "res://tekstur/kota_" + nama + "_n.png"
-	if ResourceLoader.exists(t):
-		b.normal_enabled = true
-		b.normal_texture = load(t)
-	if nama == "air":
-		b.roughness = 0.08
-		b.metallic_specular = 0.6
-	elif nama == "baja":
-		b.metallic = 0.85
-		b.roughness = 0.35
-	elif nama == "seng":
-		b.metallic = 0.25
-		b.roughness = 0.6
-	elif nama == "warna":
-		b.roughness = 0.65
-	elif nama == "kereta":
-		b.roughness = 0.38
-		b.metallic = 0.12
-	elif nama.begins_with("daun"):
-		b.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-		b.alpha_scissor_threshold = 0.35
-		b.cull_mode = BaseMaterial3D.CULL_DISABLED
-		b.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
-		b.backlight_enabled = true
-		b.backlight = Color(0.16, 0.22, 0.06)
+	b.metallic = 0.9
+	b.roughness = 0.28
 	return b
 
 
@@ -232,25 +265,27 @@ func _langit():
 	var langit = Sky.new()
 	langit.sky_material = bahan
 	var e = Environment.new()
+	lingkungan = e
 	e.background_mode = Environment.BG_SKY
 	e.sky = langit
+	e.background_energy_multiplier = 1.12
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	e.ambient_light_energy = 0.55
+	e.ambient_light_energy = 0.82
 	e.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
-	e.tonemap_mode = Environment.TONE_MAPPER_ACES
-	e.tonemap_exposure = 0.72
+	e.tonemap_mode = Environment.TONE_MAPPER_AGX
+	e.tonemap_exposure = 1.0
 	e.tonemap_white = 6.0
 	e.glow_enabled = true
 	e.glow_intensity = 0.5
 	e.glow_bloom = 0.02
 	e.glow_hdr_threshold = 1.4
 	e.fog_enabled = true
-	e.fog_light_color = Color(0.55, 0.66, 0.76)
+	e.fog_light_color = Color(0.66, 0.72, 0.77)
 	e.fog_density = 0.0036
 	e.fog_sky_affect = 0.0
 	e.adjustment_enabled = true
-	e.adjustment_contrast = 1.06
-	e.adjustment_saturation = 1.05
+	e.adjustment_contrast = 1.08
+	e.adjustment_saturation = 1.10
 	var kuat = RenderingServer.has_method("get_current_rendering_method") and RenderingServer.call("get_current_rendering_method") == "forward_plus"
 	if kuat:
 		e.ssao_enabled = true
@@ -263,12 +298,13 @@ func _langit():
 	var m = DirectionalLight3D.new()
 	add_child(m)
 	m.look_at_from_position(Vector3(-34.0, 50.0, 26.0), Vector3.ZERO, Vector3.UP)
-	m.light_color = Color(1.0, 0.94, 0.84)
-	m.light_energy = 1.25
+	m.light_color = Color(1.0, 0.925, 0.80)
+	m.light_energy = 1.9
 	m.shadow_enabled = true
 	m.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if kuat else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	m.directional_shadow_max_distance = 70.0 if kuat else 48.0
 	m.light_angular_distance = 0.6
+	m.shadow_blur = 1.6
 
 
 # Bahan dilengkapi sekali: warna titik, lalu noda dan aus untuk benda selain orang
@@ -276,11 +312,14 @@ static func poles(n, orang, bersih = false, tipis = false):
 	if n is MeshInstance3D and n.mesh is ArrayMesh:
 		for i in range(n.mesh.get_surface_count()):
 			var b = n.mesh.surface_get_material(i)
-			if b == null:
+			if not b is BaseMaterial3D:
 				continue
 			if n.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
 				b.vertex_color_use_as_albedo = true
-			if orang or bersih or b.resource_name == "" or b.detail_enabled or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			if orang:
+				_poles_orang(n, i, b)
+				continue
+			if bersih or b.resource_name == "" or b.detail_enabled or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
 				continue
 			b.detail_enabled = true
 			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
@@ -295,8 +334,63 @@ static func poles(n, orang, bersih = false, tipis = false):
 		poles(c, orang, bersih, tipis)
 
 
+# Kulit memakai shader rembesan cahaya; kain diberi serat halus di tepi
+static func _poles_orang(n, i, b):
+	if b.resource_name == "kulit":
+		var k = ShaderMaterial.new()
+		k.resource_name = "kulit"
+		k.shader = load("res://shader/kulit.gdshader")
+		k.set_shader_parameter("warna", b.albedo_texture)
+		k.set_shader_parameter("rona", b.albedo_color)
+		k.set_shader_parameter("derau", load("res://tekstur/nyata_derau.png"))
+		if b.normal_enabled and b.normal_texture != null:
+			k.set_shader_parameter("normal_peta", b.normal_texture)
+			k.set_shader_parameter("ada_normal", 1.0)
+		n.mesh.surface_set_material(i, k)
+	elif b.resource_name in ["kaus", "celana", "kaus_kaki", "kerudung", "topi", "batik", "batik2", "pita", "tas", "rompi"]:
+		b.rim_enabled = true
+		b.rim = 0.35
+		b.rim_tint = 0.75
+		b.metallic_specular = 0.25
+
+
+# Mutu gambar: tinggi memakai bayangan celah dan rasa kamera, ringan mematikannya
+func atur_mutu(tinggi):
+	celah.visible = tinggi
+	kamera_film.visible = tinggi
+
+
+func _efek_layar():
+	celah = MeshInstance3D.new()
+	var q = QuadMesh.new()
+	q.size = Vector2(2.0, 2.0)
+	celah.mesh = q
+	var b = ShaderMaterial.new()
+	b.shader = load("res://shader/celah.gdshader")
+	b.render_priority = -128
+	celah.material_override = b
+	celah.extra_cull_margin = 16000.0
+	celah.custom_aabb = AABB(Vector3(-5000, -5000, -5000), Vector3(10000, 10000, 10000))
+	celah.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(celah)
+	kamera_film = CanvasLayer.new()
+	kamera_film.layer = 0
+	add_child(kamera_film)
+	film = ColorRect.new()
+	film.set_anchors_preset(Control.PRESET_FULL_RECT)
+	film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	film.material = ShaderMaterial.new()
+	film.material.shader = load("res://shader/kamera.gdshader")
+	kamera_film.add_child(film)
+
+
 func perbarui(dt, langkah, jarak):
 	waktu += dt
+	RenderingServer.global_shader_parameter_set("geser_dunia", info["awal"] + jarak)
+	var cepat = clampf((langkah / maxf(dt, 0.001) - 14.0) / 30.0, 0.0, 1.0)
+	laju_film = lerpf(laju_film, cepat, 1.0 - exp(-5.0 * dt))
+	film.material.set_shader_parameter("laju", laju_film)
+	lingkungan.sky_rotation.y = -0.62 + waktu * 0.0012
 	var di = info["awal"] + jarak
 	jalur.position.z = fmod(jarak, 12.0)
 	kota.position.z = di

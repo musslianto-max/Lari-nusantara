@@ -14,6 +14,7 @@ var turbo: Button
 var jeda: Button
 var t_suara: Button
 var t_musik: Button
+var t_grafik: Button
 
 
 func _kotak(warna, sudut_r, tepi = Color(0, 0, 0, 0), lebar = 0):
@@ -144,6 +145,8 @@ func siapkan(p):
 	t_musik = _tombol("Musik: Nyala", 24, Color(0.12, 0.17, 0.28), permainan.tombol_musik)
 	bawah.add_child(t_suara)
 	bawah.add_child(t_musik)
+	t_grafik = _tombol("Grafik: Tinggi", 24, Color(0.12, 0.17, 0.28), permainan.tombol_grafik)
+	bawah.add_child(t_grafik)
 	var sumber = _label(18)
 	sumber.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sumber.text = "Rute: Stasiun Surabaya Pasar Turi\nPeta © OpenStreetMap contributors (ODbL)"
