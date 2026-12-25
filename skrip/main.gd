@@ -7,6 +7,7 @@ const Petugas = preload("res://skrip/petugas.gd")
 const Efek = preload("res://skrip/efek.gd")
 const Suara = preload("res://skrip/suara.gd")
 const Hud = preload("res://skrip/hud.gd")
+const Gerak = preload("res://skrip/gerak.gd")
 
 const TUJUAN = 1000.0
 const PENUH = 300.0
@@ -33,6 +34,10 @@ var kalah = false
 var jalur = 0
 var jalur_lama = 0
 var x = 0.0
+var vx = 0.0
+var pesan_loncat = 0.0
+var kam_x = 0.0
+var kam_y = 0.0
 var y = 0.0
 var vy = 0.0
 var napak = true
@@ -101,6 +106,8 @@ func mulai():
 	jalur = 0
 	jalur_lama = 0
 	x = 0.0
+	vx = 0.0
+	pesan_loncat = 0.0
 	y = 0.0
 	vy = 0.0
 	napak = true
@@ -178,12 +185,14 @@ func gerak(arah):
 		jalur = maxi(-1, jalur - 1)
 	elif arah == "kanan":
 		jalur = mini(1, jalur + 1)
-	elif arah == "atas" and napak:
-		vy = 10.0
-		napak = false
-		slide = 0.0
-		suara.main("loncat")
+	elif arah == "atas":
+		if napak:
+			_loncat()
+		elif terbang <= 0.0:
+			# geseran sesaat sebelum mendarat tetap dihitung
+			pesan_loncat = 0.16
 	elif arah == "bawah":
+		pesan_loncat = 0.0
 		slide = 0.8
 		if not napak:
 			vy = -14.0
@@ -191,6 +200,14 @@ func gerak(arah):
 	if jalur != dulu:
 		jalur_lama = dulu
 		suara.main("geser")
+
+
+func _loncat():
+	vy = 10.0
+	napak = false
+	slide = 0.0
+	pesan_loncat = 0.0
+	suara.main("loncat")
 
 
 func _unhandled_input(e):
@@ -360,7 +377,6 @@ func _process(delta):
 	pemain.position = Vector3(x, y, 0.0)
 	if menang:
 		pemain.position.y = absf(sin(waktu * 6.0)) * 0.7
-	pemain.rotation.z = (x - jalur * LEBAR) * 0.08 if terbang <= 0.0 else 0.0
 	pemain.visible = not lari or sakit > 0.0 or kebal <= 0.0 or int(kebal * 10.0) % 2 == 0
 	pemain.perbarui(dt, st)
 	petugas.perbarui(dt, st, x, y)
@@ -381,7 +397,7 @@ func _keadaan():
 	var angin = 0.0
 	if lari and mati <= 0.0:
 		angin = laju * (1.7 if turbo > 0.0 else 1.0) + (12.0 if terbang > 0.0 else 0.0)
-	return {"lari": lari and mati <= 0.0, "laju": laju, "terbang": terbang, "turbo": turbo, "napak": napak, "slide": slide, "geser": jalur * LEBAR - x, "menang": menang, "kalah": kalah, "mati": mati, "sakit": sakit, "vy": vy, "angin": angin, "jarak": jarak, "tujuan": TUJUAN, "koin": koin, "nyawa": maxi(0, nyawa), "energi": energi / PENUH}
+	return {"lari": lari and mati <= 0.0, "laju": laju, "terbang": terbang, "turbo": turbo, "napak": napak, "slide": slide, "vx": vx if lari and mati <= 0.0 else 0.0, "menang": menang, "kalah": kalah, "mati": mati, "sakit": sakit, "vy": vy, "angin": angin, "jarak": jarak, "tujuan": TUJUAN, "koin": koin, "nyawa": maxi(0, nyawa), "energi": energi / PENUH}
 
 
 func _lari(dt):
@@ -404,7 +420,10 @@ func _lari(dt):
 			_baris(-90.0)
 	gerbang.visible = jarak > TUJUAN - 90.0
 	gerbang.position.z = jarak - TUJUAN
-	x += (jalur * LEBAR - x) * minf(1.0, dt * 14.0)
+	# pindah jalur: menambah laju, meluncur, lalu mengerem halus (sekitar 0,2 detik)
+	var geser = Gerak.pegas(x, vx, jalur * LEBAR, 21.0, 0.9, dt)
+	x = geser[0]
+	vx = geser[1]
 
 	var tadi = napak
 	vy -= 28.0 * dt
@@ -421,6 +440,9 @@ func _lari(dt):
 		napak = false
 	if napak and not tadi and terbang <= 0.0:
 		suara.main("mendarat")
+		if pesan_loncat > 0.0:
+			_loncat()
+	pesan_loncat = maxf(0.0, pesan_loncat - dt)
 	if terbang > 0.0:
 		terbang -= dt
 		napak = false
@@ -529,8 +551,13 @@ func _petugas_menabrak():
 func _kamera(dt):
 	guncang = maxf(0.0, guncang - dt)
 	var getar = guncang + pemain.tk * 0.035
-	var kx = x * 0.72
-	kamera.position = Vector3(kx + randf_range(-0.5, 0.5) * getar, 3.15 + y * 0.68 + randf_range(-0.5, 0.5) * getar, 4.1)
-	kamera.look_at(Vector3(kx, 1.15 + y * 0.68, -6.0), Vector3.UP)
+	# kamera menyusul sedikit di belakang gerakan, tidak menempel kaku
+	kam_x = lerpf(kam_x, x * 0.72, 1.0 - exp(-13.0 * dt))
+	kam_y = lerpf(kam_y, y * 0.68, 1.0 - exp(-16.0 * dt))
+	var kx = kam_x
+	var turun = kam_y - pemain.tekan * 0.13
+	kamera.position = Vector3(kx + randf_range(-0.5, 0.5) * getar, 3.15 + turun + randf_range(-0.5, 0.5) * getar, 4.1)
+	kamera.look_at(Vector3(kx, 1.15 + turun, -6.0), Vector3.UP)
+	kamera.rotate_object_local(Vector3.BACK, -pemain.miring * 0.018)
 	var fov = 72.0 + pemain.tk * 9.0 + (7.0 if turbo > 0.0 else 0.0)
 	kamera.fov += (fov - kamera.fov) * minf(1.0, dt * 4.0)
