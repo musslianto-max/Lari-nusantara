@@ -3,6 +3,7 @@ name: Bangun APK stasiun
 on:
   push:
     branches: [godot-stasiun]
+    paths-ignore: ['peta/**', '.github/workflows/peta.yml']
   workflow_dispatch:
 
 permissions:
