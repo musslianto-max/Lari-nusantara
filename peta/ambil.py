@@ -20,10 +20,15 @@ def buka(u):
     raise SystemExit("server peta tidak menjawab")
 
 
-t = json.loads(buka("https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode({"q": P["cari"], "format": "jsonv2", "limit": 8, "countrycodes": "id"})))
-for e in t:
-    print("temuan", e["osm_type"], e["osm_id"], e.get("category"), e["type"], e["lat"], e["lon"], e["display_name"][:90])
-c = next((e for e in t if e.get("category") == "railway" or e["type"] == "station"), None)
+c = None
+for cari in P["cari"]:
+    t = json.loads(buka("https://nominatim.openstreetmap.org/search?" + urllib.parse.urlencode({"q": cari, "format": "jsonv2", "limit": 10, "countrycodes": "id"})))
+    time.sleep(1.5)
+    for e in t:
+        print("temuan", cari, "|", e["osm_type"], e["osm_id"], e.get("category"), e["type"], e["lat"], e["lon"], e["display_name"][:90])
+    c = next((e for e in t if e.get("category") == "railway" or e["type"] in ("station", "train_station")), None)
+    if c:
+        break
 if c is None:
     raise SystemExit("stasiun tidak ditemukan")
 lat, lon = float(c["lat"]), float(c["lon"])
