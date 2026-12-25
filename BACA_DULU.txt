@@ -18,3 +18,7 @@ MENGGANTI MODEL
 Model ada di folder model/ (GLB). Kereta, peron, dan rintangan bisa diganti
 dengan file lain bernama sama. Tokoh (pelari, gatotkaca, petugas) harus punya
 sendi: badan, kakiL/R, lututL/R, tanganL/R, sikuL/R.
+
+SUMBER MODEL MANUSIA
+Bentuk tubuh, kerangka, dan mata berasal dari MakeHuman (makehumancommunity.org),
+aset berlisensi CC0 1.0. Pakaian, rambut, dan kostum dibuat khusus untuk game ini.

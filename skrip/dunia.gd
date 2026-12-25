@@ -2,6 +2,7 @@ extends Node3D
 # Stasiun, peron, langit, dan cahaya. Pemandangan bergerak lalu diputar ulang tiap 90 m
 
 const PUTARAN = 90.0
+const Sendi = preload("res://skrip/sendi.gd")
 
 var jalur: Node3D
 var pemandangan = []
@@ -16,6 +17,9 @@ var cache = {}
 func model(nama):
 	if not cache.has(nama):
 		cache[nama] = load("res://model/" + nama + ".glb")
+		var contoh = cache[nama].instantiate()
+		poles(contoh, nama.begins_with("warga"), nama == "jalur" or nama == "latar", nama.begins_with("kereta") or nama == "stasiun" or nama == "koin")
+		contoh.free()
 	return cache[nama].instantiate()
 
 
@@ -34,7 +38,6 @@ func siapkan():
 	add_child(jalur)
 	var latar = model("latar")
 	add_child(latar)
-	_warnai(latar)
 	for n in range(2):
 		var s = -1.0 if n == 0 else 1.0
 		for i in range(6):
@@ -54,33 +57,58 @@ func siapkan():
 			else:
 				var p = taruh("pohon" if k == 2 else "nyiur", s * 11.0, z, randf() * TAU)
 				pohon.append([p, randf() * TAU])
-		for i in range(12):
-			var o = taruh("penumpang_%d" % ((i * 3 + n) % 8), s * (4.95 if i % 5 == 0 else randf_range(5.0, 8.3)), 5.0 - i * 4.6 + randf_range(-1.4, 1.4), s * PI / 2.0 + randf_range(-0.7, 0.7), 1.02)
-			var u = randf_range(0.98, 1.1)
+		for i in range(10):
+			var o = taruh("warga_%d" % ((i * 5 + n * 2) % 6), s * (5.0 if i % 4 == 0 else randf_range(5.1, 8.2)), 5.0 - i * 5.4 + randf_range(-1.6, 1.6), s * PI / 2.0 + randf_range(-0.8, 0.8), 1.02)
+			var u = randf_range(1.0, 1.09)
 			o.scale = Vector3(u, u, u)
+			_berdiri(o)
 	gedung = taruh("stasiun", 0.0, -62.0)
 	_nama_stasiun()
 	taruh("gawang", 0.0, -50.0)
 	taruh("gawang", 0.0, -76.0)
-	for i in range(8):
+	for i in range(6):
 		var s = 1.0 if i % 2 == 0 else -1.0
-		var w = model("pejalan_%d" % (i % 4))
+		var w = model("warga_%d" % i)
 		add_child(w)
-		w.position = Vector3(s * randf_range(5.2, 5.7), 1.02, 4.0 - i * 11.0)
+		w.position = Vector3(s * randf_range(5.2, 5.7), 1.02, 4.0 - i * 14.0)
 		var arah = -1.0 if i % 3 == 0 else 1.0
 		if arah > 0.0:
 			w.rotation.y = PI
 		pejalan.append({"n": w, "v": arah * randf_range(0.9, 1.5), "f": randf() * 6.0, "s": sendi(w)})
 
 
+# Penumpang menunggu: tiap orang berdiri dengan sikap berbeda
+func _berdiri(o):
+	var a = sendi(o)
+	var g = randi() % 4
+	a["badanatas"].rotation = Vector3(-0.04, randf_range(-0.15, 0.15), 0.0)
+	a["kepala"].rotation = Vector3(randf_range(-0.3, 0.05), randf_range(-0.5, 0.5), 0.0)
+	a["kakiL"].rotation = Vector3(randf_range(0.0, 0.12), 0.0, -0.05)
+	a["kakiR"].rotation = Vector3(randf_range(-0.1, 0.0), 0.0, 0.05)
+	a["tanganL"].rotation = Vector3(0.05, 0.0, -0.06)
+	a["tanganR"].rotation = Vector3(0.05, 0.0, 0.06)
+	a["sikuL"].rotation = Vector3(0.2, 0.0, 0.0)
+	a["sikuR"].rotation = Vector3(0.2, 0.0, 0.0)
+	if g == 0:
+		# melihat ponsel
+		a["tanganR"].rotation = Vector3(0.55, 0.0, 0.05)
+		a["sikuR"].rotation = Vector3(1.75, 0.0, -0.35)
+		a["kepala"].rotation = Vector3(-0.42, 0.1, 0.0)
+	elif g == 1:
+		# memegang tali tas
+		a["tanganL"].rotation = Vector3(0.35, 0.0, -0.12)
+		a["sikuL"].rotation = Vector3(2.1, 0.0, 0.5)
+
+
 # Ambil sendi tubuh berdasarkan nama
 static func sendi(n):
 	var d = {}
-	for nama in ["badan", "kakiL", "kakiR", "lututL", "lututR", "tanganL", "tanganR", "sikuL", "sikuR", "dadaL", "dadaR", "kampuh"]:
-		var o = n.find_child(nama, true, false)
-		if o != null:
-			o.rotation_order = EULER_ORDER_XYZ
-			d[nama] = o
+	var badan = n.find_child("badan", true, false)
+	badan.rotation_order = EULER_ORDER_XYZ
+	d["badan"] = badan
+	var k = n.find_children("*", "Skeleton3D", true, false)[0]
+	for i in range(k.get_bone_count()):
+		d[k.get_bone_name(i)] = Sendi.new().pasang(k, i)
 	return d
 
 
@@ -129,16 +157,28 @@ func _langit():
 	m.light_angular_distance = 0.6
 
 
-# Gunung memakai warna titik, jadi bahannya perlu diberi tahu
-func _warnai(n):
+# Bahan dilengkapi sekali: warna titik, lalu noda dan aus untuk benda selain orang
+static func poles(n, orang, bersih = false, tipis = false):
 	if n is MeshInstance3D and n.mesh is ArrayMesh:
 		for i in range(n.mesh.get_surface_count()):
+			var b = n.mesh.surface_get_material(i)
+			if b == null:
+				continue
 			if n.mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_COLOR:
-				var b = n.mesh.surface_get_material(i).duplicate()
 				b.vertex_color_use_as_albedo = true
-				n.set_surface_override_material(i, b)
+			if orang or bersih or b.detail_enabled or b.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+				continue
+			b.detail_enabled = true
+			b.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MUL
+			b.detail_albedo = load("res://tekstur/noda_tipis.png" if tipis else "res://tekstur/noda.png")
+			b.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
+			b.uv2_triplanar = true
+			b.uv2_scale = Vector3(0.45, 0.45, 0.45)
+			if tipis and b.metallic < 0.5 and b.albedo_texture == null:
+				b.roughness = minf(b.roughness, 0.32)
+				b.metallic = maxf(b.metallic, 0.25)
 	for c in n.get_children():
-		_warnai(c)
+		poles(c, orang, bersih, tipis)
 
 
 func _nama_stasiun():

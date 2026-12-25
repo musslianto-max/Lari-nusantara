@@ -28,11 +28,13 @@ var badan_letak = Vector3.ZERO
 
 
 func siapkan():
-	scale = Vector3(1.12, 1.12, 1.12)
+	scale = Vector3(1.17, 1.17, 1.17)
 	biasa = load("res://model/pelari.glb").instantiate()
 	gatot = load("res://model/gatotkaca.glb").instantiate()
 	add_child(biasa)
 	add_child(gatot)
+	Dunia.poles(biasa, true)
+	Dunia.poles(gatot, true)
 	gatot.visible = false
 	rangka = [Dunia.sendi(biasa), Dunia.sendi(gatot)]
 	jet = load("res://model/jetpack.glb").instantiate()
@@ -42,7 +44,7 @@ func siapkan():
 	jet.visible = false
 	rambut = Rambut.new()
 	add_child(rambut)
-	rambut.siapkan(rangka[0]["badan"])
+	rambut.siapkan(rangka[0])
 
 
 func ulang():
@@ -57,7 +59,7 @@ func ulang():
 func ganti_wujud(jadi):
 	gatot.visible = jadi
 	biasa.visible = not jadi
-	rambut.badan = rangka[1 if jadi else 0]["badan"]
+	rambut.rangka = rangka[1 if jadi else 0]
 
 
 func pusat():
@@ -89,7 +91,7 @@ func perbarui(dt, st):
 	sudut["tanganL"].z = -0.12
 	sudut["tanganR"].z = 0.12
 	_pose(1.0, [s, -s, -0.2 - maxf(0.0, c) * 1.55, -0.2 - maxf(0.0, -c) * 1.55, -s, s, 1.45 - s * 0.35, 1.45 + s * 0.35])
-	badan_putar = Vector3(-0.13, s * 0.1, 0.0)
+	badan_putar = Vector3(-0.13, 0.0, 0.0)
 	badan_letak = Vector3(0.0, absf(sin(fase)) * 0.06 if napak else 0.0, 0.0)
 	tk += ((1.0 if terbang else 0.0) - tk) * minf(1.0, dt * (4.5 if terbang else 7.0))
 	lk += ((1.0 if (not napak and not terbang) else 0.0) - lk) * minf(1.0, dt * 14.0)
@@ -115,12 +117,31 @@ func perbarui(dt, st):
 			r[n].rotation = sudut[n]
 		r["badan"].rotation = badan_putar
 		r["badan"].position = badan_letak
+	_tulang(s, st)
 	jet.visible = tk > 0.02 and not turbo
 	if rangka[1].has("kampuh"):
 		rangka[1]["kampuh"].rotation.x = -0.55 - sin(waktu * 9.0) * 0.12
 	_dada(dt)
 	rambut.visible = visible
 	rambut.perbarui(dt, waktu, st["angin"])
+
+
+# Tulang punggung, kepala, dan telapak kaki mengikuti gerakan supaya terasa hidup
+func _tulang(s, st):
+	var kuat = clampf(1.0 - tk - sk - gk - lk * 0.6, 0.0, 1.0)
+	if st["mati"] > 0.0 or st["kalah"] or st["menang"]:
+		kuat = 0.0
+	var nafas = sin(waktu * 2.2) * 0.015
+	for r in rangka:
+		r["panggul"].rotation = Vector3(0.0, -s * 0.13 * kuat, s * 0.05 * kuat)
+		r["perut"].rotation = Vector3(-0.04 * kuat + nafas, s * 0.13 * kuat, -s * 0.05 * kuat)
+		r["badanatas"].rotation = Vector3(-0.05 * kuat - 0.12 * gk, s * 0.2 * kuat, 0.0)
+		r["leher"].rotation = Vector3(0.35 * tk + 0.3 * gk - 0.35 * sk, -s * 0.1 * kuat, 0.0)
+		r["kepala"].rotation = Vector3(0.12 * kuat + 0.45 * tk + 0.4 * gk - 0.35 * sk, -s * 0.09 * kuat, 0.0)
+		for q in ["L", "R"]:
+			var k = sudut["kaki" + q].x
+			var l = sudut["lutut" + q].x
+			r["tapak" + q].rotation = Vector3(clampf(-(k + l) * 0.35, -0.75, 0.35) - 0.5 * maxf(tk, gk), 0.0, 0.0)
 
 
 func _pose_gerak(st):
@@ -179,5 +200,5 @@ func _dada(dt):
 	dada_y = clampf(dada_y, -0.017, 0.017)
 	for r in rangka:
 		if r.has("dadaL"):
-			r["dadaL"].position.y = 1.288 + dada_y
-			r["dadaR"].position.y = 1.288 + dada_y
+			r["dadaL"].geser = Vector3(0.0, dada_y * 1.3, 0.0)
+			r["dadaR"].geser = Vector3(0.0, dada_y * 1.3, 0.0)

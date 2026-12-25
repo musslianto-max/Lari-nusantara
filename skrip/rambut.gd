@@ -3,27 +3,29 @@ extends MeshInstance3D
 
 const RUAS = 10
 const SISI = 8
-const KEP = 1.13
+const AKAR = Vector3(0.0, 0.1, 0.112)
 
 var helai = [
-	{"x": 0.0, "y": 0.0, "tebal": 0.074, "seg": 0.062, "ang": 1.0},
-	{"x": -0.022, "y": -0.012, "tebal": 0.05, "seg": 0.057, "ang": 0.8},
-	{"x": 0.024, "y": -0.008, "tebal": 0.047, "seg": 0.055, "ang": 1.2}]
-var badan: Node3D
+	{"x": 0.0, "y": 0.0, "tebal": 0.05, "seg": 0.056, "ang": 1.0},
+	{"x": -0.022, "y": -0.012, "tebal": 0.034, "seg": 0.052, "ang": 0.8},
+	{"x": 0.024, "y": -0.008, "tebal": 0.032, "seg": 0.05, "ang": 1.2}]
+var rangka = {}
 var akar = Vector3.ZERO
 var laju_akar = Vector3.ZERO
 var seret = Vector3.ZERO
 var siap = false
 
 
-func siapkan(b):
-	badan = b
+func siapkan(r):
+	rangka = r
 	top_level = true
 	global_transform = Transform3D.IDENTITY
 	mesh = ArrayMesh.new()
 	custom_aabb = AABB(Vector3(-50, -50, -50), Vector3(100, 100, 100))
 	var m = StandardMaterial3D.new()
-	m.albedo_texture = load("res://tekstur/rambut.png")
+	m.albedo_texture = load("res://tekstur/orang/rambut.png")
+	m.albedo_color = Color(0.42, 0.27, 0.19)
+	m.uv1_scale = Vector3(1.0, 0.35, 1.0)
 	m.roughness = 0.45
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material_override = m
@@ -40,9 +42,10 @@ func siapkan(b):
 func perbarui(dt, waktu, laju):
 	if dt <= 0.0:
 		return
-	var t = badan.global_transform
-	var bola = [[t * Vector3(0, 1.75, 0), 0.155], [t * Vector3(0, 1.51, 0.02), 0.125], [t * Vector3(-0.1, 1.4, 0.04), 0.14], [t * Vector3(0.1, 1.4, 0.04), 0.14], [t * Vector3(0, 1.24, 0.14), 0.19]]
-	var a0 = t * Vector3(0.0, 1.56 + 0.23 * KEP, 0.125 * KEP)
+	var t = rangka["kepala"].letak()
+	var b0 = rangka["badanatas"].letak()
+	var bola = [[t * Vector3(0, 0.072, 0.0), 0.122], [b0 * Vector3(0, 0.33, 0.0), 0.105], [b0 * Vector3(-0.1, 0.25, 0.03), 0.125], [b0 * Vector3(0.1, 0.25, 0.03), 0.125], [b0 * Vector3(0, 0.08, 0.18), 0.19]]
+	var a0 = t * AKAR
 	if not siap or akar.distance_to(a0) > 1.0:
 		akar = a0
 		laju_akar = Vector3.ZERO
@@ -55,12 +58,13 @@ func perbarui(dt, waktu, laju):
 	var arah = (t.basis * Vector3(0.0, -0.03, 1.0)).normalized()
 	var titik = PackedVector3Array()
 	var normal = PackedVector3Array()
+	var singgung = PackedFloat32Array()
 	var uv = PackedVector2Array()
 	var indeks = PackedInt32Array()
 	for n in range(helai.size()):
 		var h = helai[n]
 		var p = h["p"]
-		p[0] = t * Vector3(h["x"], 1.56 + 0.23 * KEP + h["y"], 0.115 * KEP)
+		p[0] = t * (AKAR + Vector3(h["x"], h["y"], -0.012))
 		for i in range(1, RUAS):
 			var u = float(i) / float(RUAS - 1)
 			var f = sin(waktu * (5.2 + n * 0.8) - i * 0.62 + n * 1.9)
@@ -101,6 +105,7 @@ func perbarui(dt, waktu, laju):
 				var o = ux * cos(s) + uy * sin(s)
 				titik.append(p[i] + o * r)
 				normal.append(o)
+				singgung.append_array(PackedFloat32Array([uy.x * cos(s) - ux.x * sin(s), uy.y * cos(s) - ux.y * sin(s), uy.z * cos(s) - ux.z * sin(s), 1.0]))
 				uv.append(Vector2(float(j) / float(SISI), u))
 		for i in range(RUAS - 1):
 			for j in range(SISI):
@@ -111,6 +116,7 @@ func perbarui(dt, waktu, laju):
 	isi.resize(Mesh.ARRAY_MAX)
 	isi[Mesh.ARRAY_VERTEX] = titik
 	isi[Mesh.ARRAY_NORMAL] = normal
+	isi[Mesh.ARRAY_TANGENT] = singgung
 	isi[Mesh.ARRAY_TEX_UV] = uv
 	isi[Mesh.ARRAY_INDEX] = indeks
 	mesh.clear_surfaces()

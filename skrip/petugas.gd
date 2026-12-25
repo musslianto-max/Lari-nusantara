@@ -14,7 +14,8 @@ func siapkan():
 	var m = load("res://model/petugas.glb").instantiate()
 	add_child(m)
 	rangka = Dunia.sendi(m)
-	scale = Vector3(1.02, 1.02, 1.02)
+	Dunia.poles(m, true)
+	scale = Vector3(1.06, 1.06, 1.06)
 	visible = false
 
 
@@ -59,3 +60,9 @@ func perbarui(dt, st, x, y):
 	rangka["sikuL"].rotation.x = 0.3 if diam else 1.4
 	rangka["tanganR"].rotation.x = 1.45 + sin(waktu * 9.0) * 0.18
 	rangka["sikuR"].rotation.x = 0.45
+	rangka["panggul"].rotation.y = -s * 0.12
+	rangka["perut"].rotation.y = s * 0.12
+	rangka["badanatas"].rotation = Vector3(-0.05, s * 0.18, 0.0)
+	rangka["kepala"].rotation = Vector3(0.12, -s * 0.18, 0.0)
+	for q in ["L", "R"]:
+		rangka["tapak" + q].rotation.x = clampf(-(rangka["kaki" + q].rotation.x + rangka["lutut" + q].rotation.x) * 0.35, -0.7, 0.3)
