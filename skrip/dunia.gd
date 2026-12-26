@@ -612,7 +612,7 @@ static func _poles_orang(n, i, b):
 	if b.resource_name in ["kaus", "celana", "kaus_kaki", "kerudung", "topi", "batik", "batik2", "pita", "tas", "rompi"]:
 		serat = 1.0
 	var k = ke_umum(b, 0.0, serat)
-	k.set_shader_parameter("pijar", 0.05)
+	k.set_shader_parameter("pijar", 0.13)
 	k.set_shader_parameter("terima", 0.0)
 	if b.resource_name == "rompi":
 		# rompi pemantul cahaya
@@ -627,7 +627,8 @@ func atur_mutu(tinggi):
 	celah.visible = tinggi
 	tinggi_mutu = tinggi
 	RenderingServer.global_shader_parameter_set("lampu_nyata", 1.0 if tinggi else 0.0)
-	kamera_film.visible = tinggi
+	# warna tetap diolah pada mutu ringan; hanya ketajaman, kabur laju, dan tetes lensa yang mati
+	film.material.set_shader_parameter("ringan", 0.0 if tinggi else 1.0)
 
 
 func _efek_layar():

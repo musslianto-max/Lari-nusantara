@@ -23,7 +23,7 @@ void fragment() {
 	ROUGHNESS = 0.44 + 0.16 * d.r;
 	SPECULAR = 0.42;
 	vec4 gi = cahaya_pantul(letak, normal_dunia(NORMAL_MAP, 0.7, TANGENT, BINORMAL, NORMAL, INV_VIEW_MATRIX));
-	EMISSION = ALBEDO * gi.rgb * vec3(1.05, 0.99, 0.96);
+	EMISSION = ALBEDO * (gi.rgb * vec3(1.05, 0.99, 0.96) + vec3(0.13));
 	SPECULAR *= mix(0.25, 1.0, gi.a);
 }
 

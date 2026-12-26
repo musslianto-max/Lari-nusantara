@@ -8,6 +8,7 @@ const Efek = preload("res://skrip/efek.gd")
 const Suara = preload("res://skrip/suara.gd")
 const Hud = preload("res://skrip/hud.gd")
 const Cuaca = preload("res://skrip/cuaca.gd")
+const Warna = preload("res://skrip/warna.gd")
 const Gerak = preload("res://skrip/gerak.gd")
 const Halang = preload("res://skrip/halang.gd")
 
@@ -20,6 +21,7 @@ const BERKAS = "user://rekor.cfg"
 
 var dunia: Node3D
 var cuaca: Node3D
+var warna = Warna.new()
 var pemain: Node3D
 var petugas: Node3D
 var efek: Node3D
@@ -107,6 +109,8 @@ func _ready():
 		grafik = bool(c.get_value("main", "grafik", true))
 		cuaca.pilihan = clampi(int(c.get_value("main", "cuaca", 0)), 0, 3)
 		hud.t_cuaca.text = "Cuaca: " + Cuaca.NAMA[cuaca.pilihan]
+		warna.pilihan = clampi(int(c.get_value("main", "warna", 0)), 0, Warna.NAMA.size() - 1)
+		hud.t_warna.text = "Warna: " + Warna.NAMA[warna.pilihan]
 	_pasang_grafik()
 
 
@@ -184,6 +188,12 @@ func tombol_grafik():
 	_simpan()
 
 
+func tombol_warna():
+	warna.pilihan = (warna.pilihan + 1) % Warna.NAMA.size()
+	hud.t_warna.text = "Warna: " + Warna.NAMA[warna.pilihan]
+	_simpan()
+
+
 func tombol_cuaca():
 	cuaca.pilihan = (cuaca.pilihan + 1) % 4
 	hud.t_cuaca.text = "Cuaca: " + Cuaca.NAMA[cuaca.pilihan]
@@ -201,6 +211,7 @@ func _simpan():
 	c.set_value("main", "rekor", rekor)
 	c.set_value("main", "grafik", grafik)
 	c.set_value("main", "cuaca", cuaca.pilihan)
+	c.set_value("main", "warna", warna.pilihan)
 	c.save(BERKAS)
 
 
@@ -422,7 +433,8 @@ func _process(delta):
 	_petugas_menabrak()
 	dunia.perbarui(dt, langkah, jarak)
 	cuaca.perbarui(dt, jarak, laju * (1.9 if turbo > 0.0 else 1.0), lari and mati <= 0.0, grafik)
-	dunia.film.material.set_shader_parameter("tetes", cuaca.hujan)
+	dunia.film.material.set_shader_parameter("tetes", cuaca.hujan if grafik else 0.0)
+	warna.perbarui(dt, dunia.film.material, cuaca, turbo > 0.0, clampf(sakit / 0.8, 0.0, 1.0) if nyawa > 0 else 0.6)
 	Halang.perbarui(pemain, petugas, benda, dunia.info["awal"] + jarak, grafik)
 	var tenaga = 0.0
 	if terbang > 0.0 and lari and mati <= 0.0:
